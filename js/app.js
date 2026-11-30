@@ -537,6 +537,9 @@
           }
           break;
         }
+        if (S.nastaveni.zalohyDisk !== false && Date.now() - (S.sync.zalohaDisk || 0) > 7 * 24 * 3600 * 1000) {
+          try { await Disk.zalohuj(await trezor.uloz(), 8); await ulozSync({ zalohaDisk: Date.now() }); } catch (e) { console.warn('záloha na Disk', e); }
+        }
         await U.oznacZalohu();
         stavSync('ok', 'Synchronizováno ' + cas());
         if (o.rucne) toast('Synchronizováno s Google Diskem');
@@ -1963,6 +1966,9 @@
 
       zalohy: () => [h('section', { class: 'karta' }, h('h2', null, 'Zálohy'),
         h('p', { class: 'drobne' }, 'Všechny zálohy jsou zašifrované hlavním heslem a otevřou se i v KeePassu.'),
+        h('h3', null, 'Týdenní záloha na Google Disk'),
+        h('div', { class: 'nast-radek' }, h('span', null, 'Jednou týdně uložit zálohu na Disk'), prepinac(n.zalohyDisk !== false, (v) => zmen('zalohyDisk', v), 'Jednou týdně uložit zálohu na Disk')),
+        h('p', { class: 'drobne' }, (syncZapnuto() ? (S.sync.zalohaDisk ? 'Poslední záloha ' + datum(S.sync.zalohaDisk, true) + '. ' : 'Zatím žádná záloha. ') : 'Funguje, když je zapnutá synchronizace s Google Diskem. ') + 'Ukládá se do složky PassSAFE jako PassSAFE-zaloha-datum.kdbx, drží se posledních 8.'),
         h('h3', null, 'Soubor na PC (automaticky)'), souborStav, souborAkce,
         h('h3', null, 'Ruční záloha a obnova'),
         h('div', { class: 'akce vlevo' },

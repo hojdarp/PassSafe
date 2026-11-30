@@ -147,10 +147,10 @@
     return r.json();
   }
 
-  async function vytvor(bytes) {
+  async function vytvor(bytes, jmeno, popis) {
     const s = await slozka(true);
     const hranice = 'passsafe' + nahodne();
-    const metaJson = JSON.stringify({ name: SOUBOR, parents: [s], mimeType: 'application/octet-stream', description: 'Zašifrovaný trezor PassSAFE (KeePass KDBX4)' });
+    const metaJson = JSON.stringify({ name: jmeno || SOUBOR, parents: [s], mimeType: 'application/octet-stream', description: popis || 'Zašifrovaný trezor PassSAFE (KeePass KDBX4)' });
     const telo = new Blob([
       `--${hranice}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metaJson}\r\n--${hranice}\r\nContent-Type: application/octet-stream\r\n\r\n`,
       bytes, `\r\n--${hranice}--`
@@ -159,6 +159,21 @@
       method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + hranice }, body: telo
     });
     return r.json();
+  }
+
+  // týdenní zálohy ve složce PassSAFE: PassSAFE-zaloha-RRRR-MM-DD.kdbx, drží se posledních `drzet`
+  const ZALOHA = 'PassSAFE-zaloha-';
+  async function zalohuj(bytes, drzet) {
+    const d = new Date(), dva = (n) => String(n).padStart(2, '0');
+    const jmeno = `${ZALOHA}${d.getFullYear()}-${dva(d.getMonth() + 1)}-${dva(d.getDate())}.kdbx`;
+    await vytvor(bytes, jmeno, 'Týdenní záloha trezoru PassSAFE (zašifrovaná, otevře ji i KeePass)');
+    const s = await slozka(false);
+    const vse = s ? await najdi(`'${s}' in parents and trashed=false`).catch(() => []) : [];
+    const zalohy = vse.filter((f) => f.name.startsWith(ZALOHA)).sort((a, b) => b.name.localeCompare(a.name) || Date.parse(b.modifiedTime) - Date.parse(a.modifiedTime));
+    for (const f of zalohy.slice(drzet || 8)) {
+      await api(API + '/files/' + encodeURIComponent(f.id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }).catch(() => {});
+    }
+    return jmeno;
   }
 
   async function ucet() {
@@ -203,5 +218,5 @@
     };
   }
 
-  window.PS_Disk = { prihlas, odhlas, maToken, najdiSoubor, stahniId, meta, ucet, backend, clientId, redirectUri, SOUBOR, SLOZKA };
+  window.PS_Disk = { zalohuj, prihlas, odhlas, maToken, najdiSoubor, stahniId, meta, ucet, backend, clientId, redirectUri, SOUBOR, SLOZKA };
 })();
