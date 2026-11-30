@@ -305,6 +305,7 @@
     S.vybrana = null;
     S.filtr = { typ: 'vse', stitek: null, fav: false, q: '', problem: null };
     S.sekce = 'prehled';
+    S.navKlic = null; S.navHloubka = 0;
     document.querySelectorAll('dialog').forEach((d) => d.remove());
     await obrazovkaZamceno(zprava);
   }
@@ -895,8 +896,43 @@
     window.scrollTo(0, 0);
   }
 
+  // ---------------- navigace Zpět / Nahoru (napojeno na historii prohlížeče → funguje i systémové Zpět)
+  const navKlic = () => JSON.stringify([S.sekce, S.filtr.typ, S.filtr.stitek, S.filtr.fav, S.filtr.problem, S.vybrana]);
+  function navZapis() {
+    const k = navKlic();
+    if (S.navObnova) { S.navObnova = false; S.navKlic = k; return; }
+    if (k === S.navKlic) return;
+    if (S.navKlic == null) { history.replaceState({ nav: k, hl: 0 }, ''); S.navHloubka = 0; }
+    else { S.navHloubka = (S.navHloubka || 0) + 1; history.pushState({ nav: k, hl: S.navHloubka }, ''); }
+    S.navKlic = k;
+  }
+  window.addEventListener('popstate', (e) => {
+    if (!S.trezor || !e.state || !e.state.nav) return;
+    if (document.querySelector('dialog[open]')) document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+    try {
+      const [sekce, typ, stitek, fav, problem, vybrana] = JSON.parse(e.state.nav);
+      S.sekce = sekce; Object.assign(S.filtr, { typ, stitek, fav, problem });
+      S.vybrana = vybrana && S.trezor.polozka(vybrana) ? vybrana : null;
+    } catch (_) { return; }
+    S.navHloubka = e.state.hl || 0; S.navObnova = true;
+    vykresli();
+  });
+  const muzeZpet = () => (S.navHloubka || 0) > 0;
+  function tlZpet(cls) {
+    return h('button', { class: 'btn nav-zpet ' + (cls || ''), title: 'Zpět', 'aria-label': 'Zpět', disabled: !muzeZpet(), onclick: () => { if (muzeZpet()) history.back(); } }, ik('back', 18), h('span', null, 'Zpět'));
+  }
+  function nahoru(el) {
+    for (let n = el; n && n !== document.body; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(n).overflowY)) n.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function navDolni() {
+    return h('div', { class: 'nav-dolni' }, tlZpet(),
+      h('button', { class: 'btn nav-nahoru', title: 'Nahoru', 'aria-label': 'Nahoru', onclick: (e) => nahoru(e.currentTarget) }, ik('up', 18), h('span', null, 'Nahoru')));
+  }
+
   function vykresli() {
     if (!S.trezor) return;
+    navZapis();
     const polozky = S.trezor.polozky(false);
     const bocni = h('nav', { class: 'bocni', 'aria-label': 'Hlavní navigace' },
       h('div', { class: 'bocni-logo' }, h('button', { class: 'logo-tl', title: 'Přehled', onclick: () => jdi('prehled') }, ik('shield', 26), h('span', null, 'PassSAFE')), prepinacTematu('vlevo')),
@@ -930,6 +966,16 @@
     else if (S.sekce === 'kos') obsah = sekceKos();
     else if (S.sekce === 'prehled') obsah = sekcePrehled(polozky);
     else obsah = sekceTrezor(polozky);
+
+    if (S.sekce === 'trezor') {
+      const r = obsah.querySelector('.hlavicka-radek'); if (r) r.prepend(tlZpet('ikonove-mobil'));
+      const sl = obsah.querySelector('.sloupec-seznam'), fab = sl && sl.querySelector('.fab');
+      if (sl) sl.insertBefore(navDolni(), fab);
+      const det = obsah.querySelector('.sloupec-detail'); if (det) det.append(navDolni());
+    } else {
+      obsah.prepend(h('div', { class: 'nav-horni' }, tlZpet()));
+      obsah.append(navDolni());
+    }
 
     const spodni = h('nav', { class: 'spodni', 'aria-label': 'Navigace' },
       NAV.map((n) => h('button', { class: 'spodni-pol' + (S.sekce === n.id || (n.id === 'trezor' && S.sekce === 'kos') ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik, 22), h('span', null, n.txt))));
@@ -1387,7 +1433,7 @@
         volby.append(
           h('label', { class: 'rozsah' }, 'Délka ', delkaVal,
             h('input', { type: 'range', min: 8, max: 64, value: o.delka, oninput: (e) => { o.delka = +e.target.value; delkaVal.textContent = o.delka; generuj(); } })),
-          [['velke', 'Velká písmena A–Z'], ['male', 'Malá písmena a–z'], ['cisla', 'Číslice 0–9'], ['symboly', 'Symboly !#$…'], ['bezZamenitelnych', 'Bez zaměnitelných znaků (0/O, 1/l)']].map(([k, t]) =>
+          ...[['velke', 'Velká písmena A–Z'], ['male', 'Malá písmena a–z'], ['cisla', 'Číslice 0–9'], ['symboly', 'Symboly !#$…'], ['bezZamenitelnych', 'Bez zaměnitelných znaků (0/O, 1/l)']].map(([k, t]) =>
             h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: o[k], onchange: (e) => { o[k] = e.target.checked; generuj(); } }), ' ' + t)));
       } else {
         const slovVal = h('span', { class: 'hodnota' }, o.slov);

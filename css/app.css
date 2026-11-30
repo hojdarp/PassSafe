@@ -448,3 +448,25 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 @media (prefers-reduced-motion: reduce) { :root[data-efekty="zive"] *, :root[data-efekty="zive"] body::before { animation: none !important; } }
 .prehled-banner { grid-column: 1 / -1; }
 .pozadi-nahled { width: 100%; max-width: 96px; height: 54px; border-radius: 8px; background: var(--panel) center / cover no-repeat; border: 1px solid var(--line); display: grid; place-items: center; color: var(--text-2); }
+
+/* navigace Zpět / Nahoru */
+.nav-zpet, .nav-nahoru { display: inline-flex; align-items: center; gap: 6px; }
+.nav-zpet[disabled] { opacity: .45; cursor: default; }
+.nav-horni { max-width: 720px; margin: 0 auto; padding: 12px 16px 0; display: flex; }
+.prehled > .nav-horni, .prehled > .nav-dolni { grid-column: 1 / -1; max-width: none; margin: 0; padding-left: 0; padding-right: 0; }
+.prehled > .nav-horni { padding-top: 0; }
+.nav-dolni {
+  display: flex; justify-content: center; gap: 10px; padding: 16px 16px 24px; max-width: 720px; margin: 0 auto;
+}
+.sloupec-seznam > .nav-dolni { padding-right: 84px; }
+.sloupec-detail > .nav-dolni { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.nav-dolni .btn { min-width: 120px; justify-content: center; background: color-mix(in srgb, var(--panel) 90%, transparent); border-color: var(--line); }
+.nav-dolni .nav-nahoru { color: var(--accent); }
+@media (max-width: 899px) {
+  .hlavicka-radek .ikonove-mobil { padding: 0; width: 40px; height: 40px; justify-content: center; flex: none; }
+  .hlavicka-radek .ikonove-mobil span { display: none; }
+  .s-detailem .hlavicka-radek .nav-zpet { display: none; }
+}
+@media (min-width: 900px) {
+  .sloupec-seznam > .nav-dolni { padding-right: 16px; }
+}
