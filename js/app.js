@@ -303,6 +303,7 @@
     clearTimeout(syncTimer);
     clearTimeout(zamekTimer);
     vymazRelaci();
+    S.uniky = null;
     S.trezor = null;
     S.vybrana = null;
     S.filtr = { typ: 'vse', stitek: null, fav: false, q: '', problem: null };
@@ -1049,7 +1050,7 @@
   }
 
   // ------------------------------------------------------------ přehled (hlavní obrazovka)
-  const PROBLEM_TXT = { slabe: 'Slabá hesla', opak: 'Opakovaná hesla', stare: 'Hesla starší než rok', karty: 'Karty, které končí nebo už prošly' };
+  const PROBLEM_TXT = { unik: 'Hesla nalezená v únicích dat', slabe: 'Slabá hesla', opak: 'Opakovaná hesla', stare: 'Hesla starší než rok', karty: 'Karty, které končí nebo už prošly' };
   const ROK = 365 * 24 * 3600 * 1000;
 
   function analyzaBezpecnosti(polozky) {
@@ -1070,9 +1071,40 @@
       const zbyva = konec - Date.now();
       if (zbyva < 60 * 24 * 3600 * 1000) { karty.add(p.id); konciKarty.push({ p, prosla: zbyva <= 0 }); }
     }
-    const spatne = new Set([...slabe, ...opak, ...stare]);
-    const skore = sHeslem.length ? Math.round(100 * (1 - (slabe.size * 1 + opak.size * 0.8 + stare.size * 0.3) / (sHeslem.length * 2.1))) : 100;
-    return { slabe, opak, stare, karty, konciKarty, skore: Math.max(0, Math.min(100, skore)), sHeslem: sHeslem.length, vPoradku: sHeslem.length - spatne.size };
+    const unik = new Set(sHeslem.filter((p) => S.uniky && S.uniky.hesla.get(p.f.Password) > 0).map((p) => p.id));
+    const spatne = new Set([...unik, ...slabe, ...opak, ...stare]);
+    const skore = sHeslem.length ? Math.round(100 * (1 - (unik.size * 1.5 + slabe.size * 1 + opak.size * 0.8 + stare.size * 0.3) / (sHeslem.length * 2.1))) : 100;
+    return { unik, slabe, opak, stare, karty, konciKarty, skore: Math.max(0, Math.min(100, skore)), sHeslem: sHeslem.length, vPoradku: sHeslem.length - spatne.size };
+  }
+
+  // ---- kontrola úniků (Have I Been Pwned, k-anonymita: odchází jen prvních 5 znaků SHA-1 otisku)
+  async function sha1Hex(t) {
+    const b = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(t)));
+    return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+  async function zkontrolujUniky() {
+    const hesla = [...new Set(S.trezor.polozky(false).map((p) => p.f.Password).filter(Boolean))];
+    if (!hesla.length) { toast('V trezoru nejsou žádná hesla'); return; }
+    S.uniky = { hesla: new Map(), cas: 0, bezi: true }; vykresli();
+    const podlePrefixu = new Map();
+    for (const h0 of hesla) { const x = await sha1Hex(h0); const pr = x.slice(0, 5); (podlePrefixu.get(pr) || podlePrefixu.set(pr, []).get(pr)).push([h0, x.slice(5)]); }
+    let chyba = false;
+    const fronta = [...podlePrefixu.entries()];
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      while (fronta.length) {
+        const [pr, seznam] = fronta.shift();
+        try {
+          const r = await fetch('https://api.pwnedpasswords.com/range/' + pr, { headers: { 'Add-Padding': 'true' }, cache: 'no-store', referrerPolicy: 'no-referrer' });
+          if (!r.ok) throw new Error(r.status);
+          const mapa = new Map((await r.text()).split('\n').map((l) => { const [suf, n] = l.trim().split(':'); return [suf, +n]; }));
+          for (const [h0, suf] of seznam) S.uniky.hesla.set(h0, mapa.get(suf) || 0);
+        } catch (e) { chyba = true; }
+      }
+    }));
+    S.uniky.bezi = false; S.uniky.cas = Date.now(); S.uniky.chyba = chyba;
+    const n = S.trezor.polozky(false).filter((p) => p.f.Password && S.uniky.hesla.get(p.f.Password) > 0).length;
+    toast(chyba ? 'Kontrola se nepovedla celá, zkontroluj připojení' : n ? `Nalezeno ${pocetText(n)} s uniklým heslem` : 'Žádné heslo nebylo nalezeno v únicích', chyba || n ? 'chyba' : undefined);
+    if (S.sekce === 'prehled') vykresli();
   }
 
   function sekcePrehled(polozky) {
@@ -1092,6 +1124,7 @@
 
     const upozorneni = [];
     for (const k of a.konciKarty) upozorneni.push(h('li', null, ik('card', 16), k.p.title + (k.prosla ? ' – karta už prošla' : ' – karta brzy končí (' + k.p.f.Platnost + ')')));
+    if (a.unik.size) upozorneni.push(h('li', null, ik('alert', 16), pocetText(a.unik.size) + ' s heslem nalezeným v únicích dat – změň je'));
     if (a.stare.size) upozorneni.push(h('li', null, ik('history', 16), pocetText(a.stare.size) + ' s heslem starším než rok'));
     if (syncZapnuto() && S.sync.spinavy) upozorneni.push(h('li', null, ik('cloud', 16), 'Změny čekají na odeslání na Google Disk'));
     if (!syncZapnuto()) upozorneni.push(h('li', null, ik('cloud', 16), 'Trezor se nesynchronizuje s Google Diskem'));
@@ -1111,7 +1144,12 @@
         h('div', { class: 'skore-radek' },
           h('div', { class: 'skore ' + barva, style: '--p:' + a.skore }, h('b', null, String(a.skore)), h('span', null, 'ze 100')),
           h('p', { class: 'drobne' }, a.sHeslem ? `${a.vPoradku} z ${a.sHeslem} hesel je v pořádku. Klepnutím na číslo zobrazíš položky.` : 'Zatím tu nejsou žádná hesla.')),
-        h('div', { class: 'prehled-dlazdice-mrizka' },
+        h('div', { class: 'unik-radek' },
+          S.uniky && S.uniky.bezi ? h('span', { class: 'drobne' }, 'Kontroluji úniky…')
+            : h('button', { class: 'btn male', onclick: zkontrolujUniky }, ik('shield', 16), S.uniky ? 'Zkontrolovat úniky znovu' : 'Zkontrolovat úniky hesel'),
+          h('span', { class: 'drobne' }, S.uniky && S.uniky.cas ? 'Zkontrolováno ' + datum(S.uniky.cas, true) + '.' : 'Porovná hesla s databází uniklých hesel. Odchází jen prvních 5 znaků otisku hesla, heslo nikdy.')),
+        h('div', { class: 'prehled-dlazdice-mrizka' + (S.uniky && S.uniky.cas ? ' ctyri' : '') },
+          S.uniky && S.uniky.cas ? dlazdice('unik', a.unik.size, 'v únicích', 'alert') : null,
           dlazdice('slabe', a.slabe.size, 'slabých', 'alert'),
           dlazdice('opak', a.opak.size, 'opakovaných', 'copy'),
           dlazdice('stare', a.stare.size, 'starších než rok', 'history'))),

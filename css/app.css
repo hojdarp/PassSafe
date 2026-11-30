@@ -520,3 +520,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .bocni-pata { align-items: center; text-align: center; }
 .bocni-pata .sync-btn { justify-content: center; text-align: center; }
 .prehled-bezpecnost h2 { justify-content: center; text-align: center; }
+.unik-radek { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 0 14px; }
+.unik-radek .drobne { max-width: 52ch; margin: 0; }
+.prehled-dlazdice-mrizka.ctyri { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 899px) { .prehled-dlazdice-mrizka.ctyri { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
