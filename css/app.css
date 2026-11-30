@@ -524,3 +524,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .unik-radek .drobne { max-width: 52ch; margin: 0; }
 .prehled-dlazdice-mrizka.ctyri { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 899px) { .prehled-dlazdice-mrizka.ctyri { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.historie-hesel { margin-top: 12px; }
+.historie-hesel summary { display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text-2); }
+.historie-radek { display: flex; align-items: flex-end; gap: 8px; }
+.historie-radek > .pole { flex: 1; }
+.historie-radek > .btn { margin-bottom: 10px; flex: none; }

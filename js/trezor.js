@@ -206,6 +206,20 @@
       return e.uuid.id;
     }
 
+    // předchozí hesla položky z historie KDBX (nejnovější první, bez opakování a bez současného)
+    historieHesel(id) {
+      const e = this.najdi(id);
+      if (!e) return [];
+      const ted = txt(e.fields.get('Password')), vidane = new Set([ted]), out = [];
+      for (let i = e.history.length - 1; i >= 0; i--) {
+        const h = e.history[i], heslo = txt(h.fields.get('Password'));
+        if (!heslo || vidane.has(heslo)) continue;
+        vidane.add(heslo);
+        const t = h.times.lastModTime; out.push({ heslo, cas: t ? new Date(t).getTime() : 0 });
+      }
+      return out;
+    }
+
     smaz(id) { const e = this.najdi(id); if (e) this.db.remove(e); }
 
     obnov(id) {

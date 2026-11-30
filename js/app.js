@@ -1305,6 +1305,19 @@
       h('div', { class: 'akce' }, h('button', { class: 'btn', onclick: () => d.close() }, 'Zrušit'))));
   }
 
+  function historieHeselEl(p) {
+    const hist = S.trezor.historieHesel(p.id);
+    if (!hist.length) return null;
+    return h('details', { class: 'rozbal historie-hesel' },
+      h('summary', null, ik('history', 16), ` Předchozí hesla (${hist.length})`),
+      hist.map((x) => h('div', { class: 'historie-radek' },
+        radekPole(x.cas ? 'Používáno do ' + datum(x.cas, true) : 'Starší heslo', x.heslo, { skryte: true, mono: true }),
+        h('button', { class: 'btn male', onclick: async () => {
+          if (!(await potvrd('Vrátit toto heslo?', 'Současné heslo se uloží do historie a toto se znovu stane aktuálním.', 'Vrátit heslo'))) return;
+          p.f.Password = x.heslo; S.trezor.ulozPolozku(p); vykresli(); await uloz(); toast('Heslo vráceno');
+        } }, 'Vrátit'))));
+  }
+
   function detailPolozky(id) {
     const p = S.trezor.polozka(id);
     if (!p) { S.vybrana = null; return prazdnyDetail(1); }
@@ -1324,7 +1337,8 @@
         p.custom.map((c) => radekPole(c.name === 'otp' ? '2FA – tajný klíč' : c.name, c.value, { skryte: c.hidden, mono: c.hidden, vice: c.value.includes('\n') })),
         radekPole(p.type === 'note' ? 'Text poznámky' : 'Poznámka', p.notes, { vice: true }),
         p.tags.length ? h('div', { class: 'pole' }, h('div', { class: 'pole-label' }, 'Štítky'),
-          h('div', { class: 'cipy' }, p.tags.map((t) => h('button', { class: 'cip stitek', onclick: () => { S.filtr.stitek = t; S.vybrana = null; vykresli(); } }, '#' + t)))) : null),
+          h('div', { class: 'cipy' }, p.tags.map((t) => h('button', { class: 'cip stitek', onclick: () => { S.filtr.stitek = t; S.vybrana = null; vykresli(); } }, '#' + t)))) : null,
+        historieHeselEl(p)),
       h('footer', { class: 'detail-pata' },
         h('div', { class: 'drobne' }, `Vytvořeno ${datum(p.created)} · Změněno ${datum(p.modified, true)}` + (p.historyCount ? ` · starší verze: ${p.historyCount}` : '')),
         h('div', { class: 'akce' },
