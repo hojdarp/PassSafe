@@ -1661,6 +1661,29 @@
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 
+  async function exportCSV() {
+    if (!(await potvrd('Export do CSV', 'Soubor CSV bude NEŠIFROVANÝ: kdokoli, kdo ho otevře, uvidí všechna hesla. Po použití ho smaž, i z koše a ze složky Stažené soubory. Na zálohu použij raději soubor .kdbx.', 'Pokračovat', true))) return;
+    const heslo = await zeptejHeslo('Potvrď hlavním heslem', 'Export je citlivá akce, proto zadej hlavní heslo.');
+    if (heslo == null) return;
+    if (!(await overHeslo(heslo))) { toast('Špatné hlavní heslo', 'chyba'); return; }
+    const polozky = S.trezor.polozky(false);
+    const zaklad = ['Kategorie', 'Název', 'Uživatelské jméno', 'Heslo', 'E-mail', 'Webová adresa', 'Poznámka', 'Štítky', 'Oblíbené'];
+    const mapa = { UserName: 'Uživatelské jméno', Password: 'Heslo', 'E-mail': 'E-mail', URL: 'Webová adresa' };
+    const dalsi = new Set();
+    const radky = polozky.map((p) => {
+      const r = { Kategorie: Kat.def(p.type).nazev, 'Název': p.title, 'Poznámka': p.notes, 'Štítky': p.tags.join(', '), 'Oblíbené': p.fav ? 'ano' : '' };
+      for (const [k, v] of Object.entries(p.f)) { if (!v) continue; const def = Kat.vsechnaPole(Kat.def(p.type)).find((d) => d.kdbx === k); const jm = mapa[k] || (def ? def.label : k); r[jm] = v; if (!zaklad.includes(jm)) dalsi.add(jm); }
+      for (const c of p.custom) { const jm = c.name === 'otp' ? '2FA tajný klíč' : c.name; r[jm] = c.value; if (!zaklad.includes(jm)) dalsi.add(jm); }
+      return r;
+    });
+    const sloupce = zaklad.concat([...dalsi]);
+    const pole = (v) => { v = String(v == null ? '' : v); return /[";\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const csv = '\ufeff' + [sloupce.map(pole).join(';')].concat(radky.map((r) => sloupce.map((c) => pole(r[c])).join(';'))).join('\r\n');
+    const d = new Date(), dva = (n) => String(n).padStart(2, '0');
+    stahni(new TextEncoder().encode(csv), `PassSAFE-export-${d.getFullYear()}-${dva(d.getMonth() + 1)}-${dva(d.getDate())}-NESIFROVANE.csv`);
+    toast('Export stažen. Po použití soubor smaž.');
+  }
+
   async function exportuj() {
     await S.ukladani;
     const bytes = await S.trezor.uloz();
@@ -2066,7 +2089,10 @@
         h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zachrannyList }, ik('print', 18), 'Vytisknout záchranný list'))),
       h('section', { class: 'karta' }, h('h2', null, 'Import z jiného správce hesel'),
         h('p', { class: 'drobne' }, 'Načte soubory CSV (aWallet, Chrome, Bitwarden, LastPass, KeePass…). U každého sloupce si vybereš, kam patří. Položky se přidají k současnému trezoru.'),
-        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: () => csvInp.click() }, ik('upload', 18), 'Importovat z CSV…'), csvInp))],
+        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: () => csvInp.click() }, ik('upload', 18), 'Importovat z CSV…'), csvInp)),
+      h('section', { class: 'karta' }, h('h2', null, 'Export do CSV'),
+        h('p', { class: 'drobne' }, 'Pro přechod do jiného správce hesel. Soubor je nešifrovaný, proto ho po použití smaž. Na běžnou zálohu slouží soubor .kdbx výše.'),
+        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: exportCSV }, ik('download', 18), 'Exportovat do CSV…')))],
 
       trezor: () => [h('section', { class: 'karta' }, h('h2', null, 'Tento trezor'),
         h('p', { class: 'drobne' }, `Formát KDBX ${S.trezor.db.header.versionMajor}.${S.trezor.db.header.versionMinor} · ${pocetText(S.trezor.polozky(false).length)} · PassSAFE ${VERZE} · `,
