@@ -9,11 +9,6 @@
   --r: 12px;
   color-scheme: light;
 }
-:root[data-schema="tyrkys"] { --acc-l: #0f766e; --acc-d: #2dd4bf; }
-:root[data-schema="modra"] { --acc-l: #1d4ed8; --acc-d: #60a5fa; }
-:root[data-schema="fialova"] { --acc-l: #6d28d9; --acc-d: #a78bfa; }
-:root[data-schema="oranzova"] { --acc-l: #c2410c; --acc-d: #fb923c; }
-:root[data-schema="zelena"] { --acc-l: #15803d; --acc-d: #4ade80; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0e0e10; --panel: #18181b; --panel-2: #222226; --text: #ededef; --text-2: #a1a1aa; --line: #2e2e33;
@@ -30,6 +25,17 @@
   --accent: var(--acc-d); --accent-text: #0e0e10; --pozadi-sila: 1;
   color-scheme: dark;
 }
+/* barevná témata: 5 tmavých a 5 světlých (pozadí, okna, čáry, text i akcent). JS nastaví data-tema podle režimu. */
+:root[data-tema="d-grafit"] { --bg: #0e0e10; --panel: #18181b; --panel-2: #222226; --line: #2e2e33; --text: #ededef; --text-2: #a1a1aa; --accent: #e4e4e7; --accent-text: #0e0e10; }
+:root[data-tema="d-pulnoc"] { --bg: #0a1020; --panel: #111a2e; --panel-2: #1a2540; --line: #26334f; --text: #e6ecf7; --text-2: #94a3c0; --accent: #60a5fa; --accent-text: #0a1020; }
+:root[data-tema="d-les"] { --bg: #0b130f; --panel: #122019; --panel-2: #1a2c23; --line: #25392e; --text: #e5f0ea; --text-2: #91ad9d; --accent: #4ade80; --accent-text: #0b130f; }
+:root[data-tema="d-lilek"] { --bg: #120e1a; --panel: #1b1527; --panel-2: #251d35; --line: #342846; --text: #eee8f7; --text-2: #a89bbf; --accent: #c4a5fb; --accent-text: #120e1a; }
+:root[data-tema="d-jantar"] { --bg: #14110d; --panel: #1e1a14; --panel-2: #29231b; --line: #383026; --text: #f3ece2; --text-2: #b3a690; --accent: #fbbf24; --accent-text: #14110d; }
+:root[data-tema="s-grafit"] { --bg: #f4f4f5; --panel: #ffffff; --panel-2: #f0f0f2; --line: #e4e4e7; --text: #18181b; --text-2: #52525b; --accent: #27272a; --accent-text: #ffffff; }
+:root[data-tema="s-obloha"] { --bg: #eaf1fb; --panel: #ffffff; --panel-2: #e3ebf7; --line: #d3dfef; --text: #0f172a; --text-2: #475569; --accent: #1d4ed8; --accent-text: #ffffff; }
+:root[data-tema="s-mentol"] { --bg: #e8f4ef; --panel: #ffffff; --panel-2: #deefe7; --line: #cae1d6; --text: #0f1f19; --text-2: #46604f; --accent: #0f766e; --accent-text: #ffffff; }
+:root[data-tema="s-levandule"] { --bg: #f1edf9; --panel: #ffffff; --panel-2: #e9e2f5; --line: #dbd1ec; --text: #1c1530; --text-2: #5b5070; --accent: #6d28d9; --accent-text: #ffffff; }
+:root[data-tema="s-pisek"] { --bg: #f6f0e6; --panel: #fffdf9; --panel-2: #efe6d8; --line: #e3d6c1; --text: #2a2118; --text-2: #6b5b47; --accent: #b45309; --accent-text: #ffffff; }
 :root { --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent); --danger-soft: color-mix(in srgb, var(--danger) 12%, transparent); }
 
 /* obrázek na pozadí (přihlášení: fotka 55 %, seznam: kresba TOP SECRET 30 %, jinde fotka 15 %) */
@@ -127,6 +133,7 @@ label { display: block; font-size: 13px; color: var(--text-2); margin: 12px 0 4p
 .hlavicka-radek { display: flex; gap: 8px; align-items: center; }
 .hledat { min-height: 44px; }
 .cipy { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
+@media (min-width: 900px), (hover: hover) and (pointer: fine) { .cipy { flex-wrap: wrap; overflow-x: visible; } }
 .cipy::-webkit-scrollbar { display: none; }
 .cipy.stitky { padding-top: 6px; }
 .cip {
@@ -312,7 +319,9 @@ pre.pole-hodnota { white-space: pre-wrap; margin: 0; font: inherit; }
 .schemata { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 8px 0 4px; }
 .schema { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 12px; background: var(--panel-2); border: 2px solid transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
 .schema.aktivni { border-color: var(--accent); }
-.schema-barva { width: 28px; height: 28px; border-radius: 50%; }
+.schema-barva { width: 100%; max-width: 72px; height: 44px; border-radius: 8px; display: flex; align-items: flex-end; gap: 4px; padding: 6px; border: 1px solid rgba(128,128,128,.35); }
+.schema-barva i { flex: 1; height: 18px; border-radius: 4px; }
+.schema-barva i:last-child { flex: 0 0 14px; height: 14px; border-radius: 50%; }
 .segment.tri { margin-top: 4px; }
 
 /* správa kategorií */

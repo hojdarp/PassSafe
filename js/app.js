@@ -12,10 +12,11 @@
   const CFG = window.PS_CONFIG || (window.PS_CONFIG = {});
   const VERZE = '2.0.0';
 
-  const SCHEMATA = [
-    ['grafit', 'Grafit', '#a1a1aa'], ['tyrkys', 'Tyrkys', '#2dd4bf'], ['modra', 'Modrá', '#60a5fa'],
-    ['fialova', 'Fialová', '#a78bfa'], ['oranzova', 'Oranžová', '#fb923c'], ['zelena', 'Zelená', '#4ade80']
-  ];
+  const TEMATA = {
+    d: [['grafit', 'Grafit', '#0e0e10', '#18181b', '#e4e4e7'], ['pulnoc', 'Půlnoc', '#0a1020', '#111a2e', '#60a5fa'], ['les', 'Les', '#0b130f', '#122019', '#4ade80'], ['lilek', 'Lilek', '#120e1a', '#1b1527', '#c4a5fb'], ['jantar', 'Jantar', '#14110d', '#1e1a14', '#fbbf24']],
+    s: [['grafit', 'Grafit', '#f4f4f5', '#ffffff', '#27272a'], ['obloha', 'Obloha', '#eaf1fb', '#ffffff', '#1d4ed8'], ['mentol', 'Mentol', '#e8f4ef', '#ffffff', '#0f766e'], ['levandule', 'Levandule', '#f1edf9', '#ffffff', '#6d28d9'], ['pisek', 'Písek', '#f6f0e6', '#fffdf9', '#b45309']],
+  };
+  const STARA_SCHEMATA = { tyrkys: ['les', 'mentol'], modra: ['pulnoc', 'obloha'], fialova: ['lilek', 'levandule'], oranzova: ['jantar', 'pisek'], zelena: ['les', 'mentol'] };
 
   // ------------------------------------------------------------ stav
   const S = {
@@ -136,8 +137,22 @@
     const m = n.motiv || 'auto';
     if (m === 'auto') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', m);
-    document.documentElement.setAttribute('data-schema', n.schema || 'grafit');
+    const tmavy = m === 'dark' || (m === 'auto' && TMAVY_MQ.matches);
+    const tema = tmavy ? 'd-' + temaPro('d', n) : 's-' + temaPro('s', n);
+    document.documentElement.setAttribute('data-tema', tema);
+    const t = TEMATA[tema[0]].find((x) => x[0] === tema.slice(2));
+    document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.setAttribute('content', t ? t[2] : (tmavy ? '#0e0e10' : '#f4f4f5')));
     pozadi();
+  }
+
+  const TMAVY_MQ = window.matchMedia('(prefers-color-scheme: dark)');
+  TMAVY_MQ.addEventListener('change', () => pouzijMotiv());
+  // Téma pro režim ('d' tmavý, 's' světlý); starší nastavení „schema“ převede na nejbližší téma.
+  function temaPro(r, n) {
+    const k = r === 'd' ? 'temaD' : 'temaS';
+    if (n[k] && TEMATA[r].some((x) => x[0] === n[k])) return n[k];
+    const stare = STARA_SCHEMATA[n.schema];
+    return stare ? stare[r === 'd' ? 0 : 1] : 'grafit';
   }
 
   let pozadiMod = '';
@@ -1462,7 +1477,7 @@
 
   function sekceNastaveni() {
     const n = S.nastaveni;
-    const zmen = async (k, v) => { n[k] = v; if (k === 'motiv' || k === 'schema' || k === 'pozadi') pouzijMotiv(); if (k === 'zamekMin') restartZamku(); await U.ulozNastaveni(n); };
+    const zmen = async (k, v) => { n[k] = v; if (k === 'motiv' || k === 'temaD' || k === 'temaS' || k === 'pozadi') pouzijMotiv(); if (k === 'zamekMin') restartZamku(); await U.ulozNastaveni(n); };
     const vyber = (k, moznosti, label) => h('label', { class: 'nast-radek' }, h('span', null, label),
       h('select', { class: 'inp male', onchange: (e) => zmen(k, isNaN(+e.target.value) ? e.target.value : +e.target.value) },
         moznosti.map(([v, t]) => h('option', { value: v, selected: n[k] === v }, t))));
@@ -1490,11 +1505,15 @@
 
     const importInp = h('input', { type: 'file', accept: '.kdbx', hidden: true, onchange: () => importuj(importInp.files[0], false) });
 
-    const schemata = h('div', { class: 'schemata', role: 'radiogroup', 'aria-label': 'Barevné schéma' },
-      SCHEMATA.map(([id, t, barva]) => h('button', {
-        class: 'schema' + ((n.schema || 'grafit') === id ? ' aktivni' : ''), role: 'radio', 'aria-checked': String((n.schema || 'grafit') === id),
-        onclick: async () => { await zmen('schema', id); vykresli(); }
-      }, h('span', { class: 'schema-barva', style: 'background:' + barva }), t)));
+    const vyberTema = (r) => {
+      const k = r === 'd' ? 'temaD' : 'temaS', akt = temaPro(r, n);
+      return h('div', { class: 'schemata', role: 'radiogroup', 'aria-label': r === 'd' ? 'Tmavé téma' : 'Světlé téma' },
+        TEMATA[r].map(([id, t, bg, panel, acc]) => h('button', {
+          class: 'schema' + (akt === id ? ' aktivni' : ''), role: 'radio', 'aria-checked': String(akt === id),
+          onclick: async () => { await zmen(k, id); vykresli(); }
+        }, h('span', { class: 'schema-barva', style: 'background:' + bg, 'aria-hidden': 'true' },
+          h('i', { style: 'background:' + panel }), h('i', { style: 'background:' + acc })), t)));
+    };
     const rezim = h('div', { class: 'segment tri', role: 'radiogroup', 'aria-label': 'Světlý nebo tmavý režim' },
       [['auto', 'Podle zařízení'], ['light', 'Světlý'], ['dark', 'Tmavý']].map(([v, t]) => h('button', {
         role: 'radio', 'aria-checked': String(n.motiv === v), class: n.motiv === v ? 'aktivni' : '',
@@ -1504,8 +1523,10 @@
     return h('div', { class: 'obsah jeden-sloupec' },
       h('section', { class: 'karta' }, h('h1', null, 'Nastavení'),
         h('h2', null, 'Vzhled'),
-        h('div', { class: 'f-label' }, 'Barevné schéma'), schemata,
         h('div', { class: 'f-label' }, 'Režim'), rezim,
+        h('div', { class: 'f-label' }, 'Tmavé téma'), vyberTema('d'),
+        h('div', { class: 'f-label' }, 'Světlé téma'), vyberTema('s'),
+        h('p', { class: 'drobne' }, 'V režimu „Podle zařízení“ se téma přepne samo podle toho, jestli má zařízení zapnutý tmavý vzhled.'),
         h('div', { class: 'nast-radek' }, h('span', null, 'Obrázky na pozadí'), prepinac(n.pozadi !== false, (v) => zmen('pozadi', v), 'Obrázky na pozadí'))),
 
       h('section', { class: 'karta' }, h('h2', null, 'Zabezpečení'),
