@@ -753,6 +753,74 @@
     spustTrezor();
   }
 
+  // ------------------------------------------------------------ import z CSV s mapováním polí
+  async function importCSV(seznamSouboru) {
+    const I = window.PS_ImportCSV;
+    if (!seznamSouboru || !seznamSouboru.length) return;
+    const soubory = [];
+    for (const f of seznamSouboru) {
+      const buf = await f.arrayBuffer();
+      let text = new TextDecoder('utf-8').decode(buf);
+      if (text.includes('\uFFFD')) text = new TextDecoder('windows-1250').decode(buf);
+      soubory.push({ name: f.name, text });
+    }
+    const analyzy = I.analyzuj(soubory).filter((a) => a.hlavicka.length);
+    if (!analyzy.length) { toast('V souborech nejsou žádná data', 'chyba'); return; }
+    const skryteCile = new Set(['pass', 'cislo', 'cvv', 'pin', 'otp', 'vlastni_skryte']);
+    const ukazka = (a, i) => { const r = a.radky.find((x) => (x[i] || '').trim()); return r ? r[i].trim() : ''; };
+
+    const sekce = analyzy.map((a) => {
+      const radkyMap = a.hlavicka.map((hl, i) => {
+        const vzor = ukazka(a, i);
+        const vzorEl = h('span', { class: 'map-vzor' });
+        const kresliVzor = () => { vzorEl.textContent = !vzor ? '(prázdné)' : skryteCile.has(a.mapa[i]) ? '••••••' : vzor.length > 40 ? vzor.slice(0, 40) + '…' : vzor; };
+        kresliVzor();
+        const sel = h('select', { class: 'inp male', 'aria-label': 'Sloupec ' + hl, onchange: (e) => { a.mapa[i] = e.target.value; kresliVzor(); } },
+          I.CILE.map(([k, t]) => h('option', { value: k, selected: (a.mapa[i] || '') === k }, t)));
+        return h('div', { class: 'map-radek' }, h('div', { class: 'map-sloupec' }, h('b', null, hl || 'Sloupec ' + (i + 1)), vzorEl), sel);
+      });
+      const katSel = h('select', { class: 'inp male', 'aria-label': 'Kategorie pro ' + a.name, onchange: (e) => { a.typ = e.target.value; } },
+        h('option', { value: 'auto' }, 'Automaticky podle obsahu'),
+        Kat.seznam().map((k) => h('option', { value: k.id }, k.nazev)));
+      return h('section', { class: 'map-soubor' },
+        h('h3', null, a.name, h('span', { class: 'drobne' }, ' · ' + pocetText(a.radky.length))),
+        h('label', { class: 'nast-radek' }, h('span', null, 'Uložit do kategorie'), katSel),
+        radkyMap);
+    });
+    const dupl = h('input', { type: 'checkbox', checked: true });
+    const ok = await new Promise((res) => {
+      let v = false;
+      const d = dialog(h('div', { class: 'dlg-telo' },
+        h('h2', null, 'Import z CSV'),
+        h('p', { class: 'drobne' }, 'U každého sloupce vyber, kam patří. Předvyplnil jsem to podle názvů sloupců (aWallet, Chrome, Bitwarden, LastPass, KeePass…). Data se zpracují jen v tomto prohlížeči.'),
+        sekce,
+        h('label', { class: 'nast-radek' }, h('span', null, 'Přeskočit položky, které už v trezoru jsou'), dupl),
+        h('div', { class: 'akce' },
+          h('button', { class: 'btn', onclick: () => d.close() }, 'Zrušit'),
+          h('button', { class: 'btn primarni', onclick: () => { v = true; d.close(); } }, 'Pokračovat'))
+      ), { cls: 'siroky', onclose: () => res(v) });
+    });
+    if (!ok) return;
+
+    const { polozky } = I.preved(analyzy, Kat);
+    const existujici = new Set(dupl.checked ? S.trezor.polozky(false).map(I.klicDuplicity) : []);
+    const nove = polozky.filter((p) => !existujici.has(I.klicDuplicity(p)));
+    if (!nove.length) { toast(polozky.length ? 'Všechny položky už v trezoru jsou' : 'Nenašel jsem žádné položky', 'chyba'); return; }
+    const poKat = {};
+    for (const p of nove) poKat[p.type] = (poKat[p.type] || 0) + 1;
+    const prehled = Object.entries(poKat).map(([k, n]) => Kat.def(k).nazev + ': ' + n).join(', ');
+    const potvrzeno = await potvrd('Naimportovat ' + pocetText(nove.length) + '?',
+      prehled + (polozky.length > nove.length ? `. Přeskočím ${polozky.length - nove.length} duplicitních.` : '.') +
+      ' Po importu CSV soubory smaž, obsahují hesla nešifrovaně.', 'Importovat');
+    if (!potvrzeno) return;
+    for (const p of nove) S.trezor.ulozPolozku(p);
+    S.trezor.nactiKategorie && S.trezor.nactiKategorie();
+    await uloz();
+    toast('Naimportováno ' + pocetText(nove.length));
+    S.sekce = 'trezor'; S.filtr.typ = 'vse'; S.vybrana = null;
+    vykresli();
+  }
+
   // ------------------------------------------------------------ hlavní obrazovka
   function spustTrezor() {
     S.trezor.nactiKategorie();
@@ -1531,6 +1599,7 @@
     kresliSoubor();
 
     const importInp = h('input', { type: 'file', accept: '.kdbx', hidden: true, onchange: () => importuj(importInp.files[0], false) });
+    const csvInp = h('input', { type: 'file', accept: '.csv,text/csv', multiple: true, hidden: true, onchange: () => { importCSV(Array.from(csvInp.files)); csvInp.value = ''; } });
 
     const vyberTema = (r) => {
       const k = r === 'd' ? 'temaD' : 'temaS', akt = temaPro(r, n);
@@ -1580,6 +1649,9 @@
           h('button', { class: 'btn', onclick: exportuj }, ik('download', 18), 'Stáhnout zálohu .kdbx'),
           h('button', { class: 'btn', onclick: historieVerzi }, ik('history', 18), 'Historie verzí'),
           h('button', { class: 'btn', onclick: () => importInp.click() }, ik('upload', 18), 'Otevřít soubor .kdbx…'), importInp),
+        h('h3', null, 'Import z jiného správce hesel'),
+        h('p', { class: 'drobne' }, 'Načte soubory CSV (aWallet, Chrome, Bitwarden, LastPass, KeePass…). U každého sloupce si vybereš, kam patří. Položky se přidají k současnému trezoru.'),
+        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: () => csvInp.click() }, ik('upload', 18), 'Importovat z CSV…'), csvInp),
         h('h3', null, 'Záchranný list'),
         h('p', { class: 'drobne' }, 'Vytiskni list, rukou na něj napiš hlavní heslo a ulož ho doma.'),
         h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zachrannyList }, ik('print', 18), 'Vytisknout záchranný list'))),

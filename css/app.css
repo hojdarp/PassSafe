@@ -235,7 +235,7 @@ pre.pole-hodnota { white-space: pre-wrap; margin: 0; font: inherit; }
 
 /* nastavení */
 .nast-radek { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--text); font-size: 15px; padding: 6px 0; margin: 0; }
-.nast-radek input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+.nast-radek input[type=checkbox]:not(.prepinac) { width: 20px; height: 20px; accent-color: var(--accent); }
 
 /* toast */
 #toasty { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(90px + env(safe-area-inset-bottom)); z-index: 100; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); }
@@ -309,10 +309,10 @@ pre.pole-hodnota { white-space: pre-wrap; margin: 0; font: inherit; }
 .otisk:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 /* přepínač */
-.prepinac { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--line); position: relative; cursor: pointer; flex: none; margin: 0; }
-.prepinac::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--text-2); transition: left .15s; }
+.prepinac { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; min-width: 48px; box-sizing: border-box; border-radius: 14px; background: color-mix(in srgb, var(--text) 16%, var(--panel)); border: 1px solid color-mix(in srgb, var(--text) 30%, transparent); position: relative; cursor: pointer; flex: none; margin: 0; }
+.prepinac::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--text-2); box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .15s; }
 .prepinac:checked { background: var(--accent); border-color: var(--accent); }
-.prepinac:checked::after { left: 23px; background: var(--accent-text); }
+.prepinac:checked::after { left: 22px; background: var(--accent-text); }
 .prepinac:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* barevná schémata */
@@ -369,3 +369,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .tema-tip small { display: block; opacity: .75; font-size: 12px; margin-top: 3px; }
 @media (hover: hover) { .tema-obal:hover > .tema-tip, .tema-tl:focus-visible + .tema-tip { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .tema-tl, .tema-tip { transition: none; } }
+
+/* import CSV – mapování sloupců */
+.map-soubor { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.map-soubor h3 { margin: 0 0 6px; font-size: 15px; }
+.map-radek { display: grid; grid-template-columns: 1fr minmax(150px, 210px); gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.map-sloupec { display: flex; flex-direction: column; min-width: 0; }
+.map-vzor { color: var(--text-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
