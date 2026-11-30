@@ -226,13 +226,50 @@
 
   // ------------------------------------------------------------ schránka
   let schrankaTimer = null, schrankaCekaNaFokus = false;
+  // ---- animace (krátké, vypnuté při „omezit pohyb“)
+  const bezPohybu = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
+  let posledniTl = null, posledniCas = 0;
+  window.addEventListener('pointerdown', (e) => { posledniTl = e.target.closest && e.target.closest('button'); posledniCas = Date.now(); }, true);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { posledniTl = document.activeElement && document.activeElement.closest('button'); posledniCas = Date.now(); } }, true);
+  function animujKopirovani(tl, sekundy) {
+    if (!tl || !tl.isConnected || tl.classList.contains('zkopirovano')) return;
+    const puv = [...tl.childNodes];
+    tl.style.minWidth = tl.offsetWidth + 'px';
+    tl.classList.add('zkopirovano');
+    tl.replaceChildren(ik('check', 18));
+    if (sekundy && !bezPohybu()) tl.style.setProperty('--t', sekundy + 's');
+    setTimeout(() => { if (tl.isConnected) { tl.classList.remove('zkopirovano'); tl.style.removeProperty('--t'); tl.style.removeProperty('min-width'); tl.replaceChildren(...puv); } }, Math.max(1500, (sekundy || 0) * 1000));
+  }
+  function protoc(el, text) {
+    if (bezPohybu() || !el.isConnected) { el.textContent = text; return; }
+    const Z = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!#$%&*+-=?@';
+    const t0 = performance.now(), delka = 320;
+    el.dataset.cil = text;
+    const krok = (t) => {
+      if (el.dataset.cil !== text) return;
+      const hotovo = Math.min(1, (t - t0) / delka), pevne = Math.floor(text.length * hotovo);
+      el.textContent = text.slice(0, pevne) + Array.from(text.slice(pevne), (c) => c === ' ' ? ' ' : Z[Math.floor(Math.random() * Z.length)]).join('');
+      if (hotovo < 1) requestAnimationFrame(krok);
+    };
+    requestAnimationFrame(krok);
+  }
+  function nabehniCislo(el, cil, ms) {
+    if (bezPohybu() || !cil) { el.textContent = String(cil); return; }
+    const t0 = performance.now();
+    const krok = (t) => { const x = Math.min(1, (t - t0) / ms); el.textContent = String(Math.round(cil * (1 - (1 - x) ** 3))); if (x < 1) requestAnimationFrame(krok); };
+    el.textContent = '0'; requestAnimationFrame(krok);
+  }
+
   async function kopiruj(text, co) {
+    const tl = Date.now() - posledniCas < 1500 ? posledniTl : null;
     try {
       await navigator.clipboard.writeText(text);
     } catch (e) {
       toast('Kopírování se nepodařilo', 'chyba');
       return;
     }
+    animujKopirovani(tl, S.nastaveni.schrankaS);
     const s = S.nastaveni.schrankaS;
     toast((co || 'Zkopírováno') + (s ? ` – schránku smažu za ${s} s` : ''));
     clearTimeout(schrankaTimer);
@@ -310,7 +347,9 @@
     S.sekce = 'prehled';
     S.navKlic = null; S.navHloubka = 0;
     document.querySelectorAll('dialog').forEach((d) => d.remove());
+    S.zamykani = true;
     await obrazovkaZamceno(zprava);
+    S.zamykani = false;
   }
 
   // ------------------------------------------------------------ ukládání
@@ -611,7 +650,7 @@
     pozadi('prihlaseni');
     app.replaceChildren(h('main', { class: 'uvod' },
       h('div', { class: 'uvod-karta' },
-        h('div', { class: 'logo' }, ik('shield', 38)),
+        h('div', { class: 'logo' + (S.zamykani ? ' zaklapnuto' : '') }, ik(S.zamykani ? 'lock' : 'shield', 38)),
         h('h1', null, 'PassSAFE'),
         ...deti)));
   }
@@ -750,7 +789,10 @@
   }
 
   async function otevrenoHeslem(z, heslo) {
-    S.trezor = await Trezor.otevri(z.bytes, heslo);
+    const t = await Trezor.otevri(z.bytes, heslo);
+    const logo = document.querySelector('.uvod .logo');
+    if (logo && !bezPohybu()) { logo.classList.add('odemceno'); logo.replaceChildren(ik('lock_open', 38)); await pauza(280); }
+    S.trezor = t; S.vstup = true;
     S.ulozeno = z.cas;
     spustTrezor();
     ulozRelaci(heslo);
@@ -1025,8 +1067,20 @@
     const spodni = h('nav', { class: 'spodni', 'aria-label': 'Navigace' },
       NAV.map((n) => h('button', { class: 'spodni-pol' + (S.sekce === n.id || (n.id === 'trezor' && S.sekce === 'kos') ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik, 22), h('span', null, n.txt))));
 
+    const prechod = [];
+    if (S.vstup) S.vstupDo = Date.now() + 350;
+    if (S.vstupDo > Date.now()) prechod.push('vstup');
+    else if (S.predSekce && S.predSekce !== S.sekce) prechod.push('prechod-sekce');
+    if (S.vybrana && S.vybrana !== S.predVybrana && S.sekce === 'trezor') prechod.push('prechod-detail');
+    const animSkore = S.sekce === 'prehled' && (S.vstup || S.predSekce !== 'prehled');
+    S.vstup = false; S.predSekce = S.sekce; S.predVybrana = S.vybrana;
+    if (prechod.length && !S.klid) setTimeout(() => { const r = document.querySelector('.rozlozeni'); if (r) r.classList.remove('vstup', 'prechod-sekce', 'prechod-detail'); }, 450);
     pozadi(S.sekce === 'trezor' ? 'seznam' : 'jine');
-    app.replaceChildren(h('div', { class: 'rozlozeni sekce-' + S.sekce + (S.vybrana ? ' s-detailem' : '') + (S.klid ? ' klid' : '') }, bocni, obsah, spodni));
+    app.replaceChildren(h('div', { class: 'rozlozeni sekce-' + S.sekce + (S.vybrana ? ' s-detailem' : '') + (S.klid ? ' klid' : '') + (prechod.length && !S.klid ? ' ' + prechod.join(' ') : '') }, bocni, obsah, spodni));
+    if (animSkore && !bezPohybu()) {
+      const sk = document.querySelector('.skore'); if (sk) { sk.classList.add('nabeh'); setTimeout(() => sk.classList.remove('nabeh'), 750); nabehniCislo(sk.querySelector('b'), +sk.querySelector('b').textContent, 700); }
+      document.querySelectorAll('.prehled-dlazdice b').forEach((b) => nabehniCislo(b, +b.textContent, 600));
+    }
     if (S.ulozeno) nastavStav('ok');
   }
 
@@ -1610,7 +1664,7 @@
     return h('div', { class: 'generator' },
       vystup, sila, silaTxt,
       h('div', { class: 'akce' },
-        h('button', { type: 'button', class: 'btn', onclick: generuj }, ik('refresh', 18), 'Znovu'),
+        h('button', { type: 'button', class: 'btn', onclick: () => { generuj(); protoc(vystup, aktualni); } }, ik('refresh', 18), 'Znovu'),
         smiKopirovatHesla() ? h('button', { type: 'button', class: 'btn', onclick: () => kopiruj(aktualni, 'Heslo zkopírováno') }, ik('copy', 18), 'Kopírovat') : null,
         onPouzij ? h('button', { type: 'button', class: 'btn primarni', onclick: () => onPouzij(aktualni) }, ik('check', 18), 'Použít') : null),
       volby);

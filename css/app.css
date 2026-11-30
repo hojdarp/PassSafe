@@ -540,3 +540,29 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .polozka .vyber-box { width: 22px; height: 22px; margin: 0 0 0 10px; flex: none; accent-color: var(--accent); cursor: pointer; }
 .polozka.oznacena { background: var(--accent-soft); }
 .klid .polozka, .klid .karta { animation: none !important; }
+
+/* ---- animace (2.5.4): krátké, vypnuté při omezení pohybu */
+@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+@keyframes anim-odemceno { 0% { transform: scale(1); } 45% { transform: scale(1.18) rotate(-8deg); } 100% { transform: scale(.9); opacity: 0; } }
+@keyframes anim-zaklapnuto { 0% { transform: translateY(-6px) scale(1.1); } 60% { transform: translateY(2px) scale(.96); } 100% { transform: none; } }
+@keyframes anim-vstup { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: none; } }
+@keyframes anim-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes anim-zprava { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes anim-skore { from { --p: 0; } }
+@keyframes anim-odpocet { from { --p: 100; } to { --p: 0; } }
+.logo.odemceno { animation: anim-odemceno .28s ease-in forwards; }
+.logo.zaklapnuto { animation: anim-zaklapnuto .35s ease-out; }
+.rozlozeni.vstup .obsah { animation: anim-vstup .3s ease-out; }
+.rozlozeni.prechod-sekce .obsah { animation: anim-fade .2s ease-out; }
+@media (max-width: 899px) { .rozlozeni.prechod-detail .sloupec-detail { animation: anim-zprava .25s ease-out; } }
+@media (min-width: 900px) { .rozlozeni.prechod-detail .detail { animation: anim-fade .18s ease-out; } }
+.skore.nabeh { animation: anim-skore .7s cubic-bezier(.2, .7, .2, 1); }
+button.zkopirovano { position: relative; color: var(--ok); }
+button.zkopirovano .ik { animation: anim-zaklapnuto .25s ease-out; }
+button.zkopirovano[style*="--t"]::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; --p: 0;
+  background: conic-gradient(var(--ok) calc(var(--p) * 1%), transparent 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; padding: 2px;
+  animation: anim-odpocet var(--t) linear forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .logo.odemceno, .logo.zaklapnuto, .rozlozeni .obsah, .rozlozeni .sloupec-detail, .rozlozeni .detail, .skore.nabeh, button.zkopirovano .ik, button.zkopirovano::after { animation: none !important; }
+}
