@@ -28,16 +28,15 @@
   // druhy polí, které se v KDBX ukládají jako chráněné (šifrované i v paměti)
   const CHRANENE = new Set(['password', 'secret', 'secretarea']);
 
-  const OTP = { kdbx: 'otp', label: '2FA – tajný klíč nebo otpauth:// adresa', kind: 'secret' };
   const KODY = { kdbx: 'Záložní kódy', label: 'Záložní kódy', kind: 'secretarea' };
   const UMISTENI = { kdbx: 'Umístění', label: 'Umístění', kind: 'text' };
 
   const VYCHOZI = [
-    { id: 'web', nazev: 'Weby', ikona: 'web', pole: [{ kdbx: 'URL', label: 'Webová adresa', kind: 'url' }, OTP] },
+    { id: 'web', nazev: 'Weby', ikona: 'web', pole: [{ kdbx: 'URL', label: 'Webová adresa', kind: 'url' }] },
     {
       id: 'email', nazev: 'Google a e-mail', ikona: 'mail', pole: [
         { kdbx: 'Poskytovatel', label: 'Poskytovatel', kind: 'select', opts: ['Gmail', 'Seznam', 'Outlook', 'iCloud', 'Centrum', 'Jiný'] },
-        OTP, KODY,
+        KODY,
         { kdbx: 'Obnovovací e-mail', label: 'Obnovovací e-mail', kind: 'email' },
         { kdbx: 'Obnovovací telefon', label: 'Obnovovací telefon', kind: 'text' },
         { kdbx: 'IMAP/SMTP server', label: 'IMAP/SMTP server', kind: 'text' }
@@ -46,7 +45,6 @@
     {
       id: 'microsoft', nazev: 'Microsoft', ikona: 'ms', pole: [
         { kdbx: 'PIN Windows', label: 'PIN Windows', kind: 'secret' },
-        OTP,
         { kdbx: 'Obnovovací kód', label: 'Obnovovací kód', kind: 'secret' },
         { kdbx: 'Produktové klíče', label: 'Produktové klíče a licence', kind: 'secretarea' }
       ]
@@ -72,7 +70,7 @@
     {
       id: 'game', nazev: 'Hry', ikona: 'game', pole: [
         { kdbx: 'Platforma', label: 'Platforma', kind: 'select', opts: ['Steam', 'Battle.net', 'Epic Games', 'Riot Games', 'EA app', 'Ubisoft Connect', 'GOG', 'Xbox / Microsoft', 'PlayStation Network', 'Nintendo', 'Rockstar', 'Jiná'] },
-        OTP, KODY
+        KODY
       ]
     },
     { id: 'note', nazev: 'Poznámky', ikona: 'note', pole: [] },
