@@ -509,3 +509,14 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   .nast-zalozka { flex: 1 1 0; flex-direction: column; gap: 3px; padding: 7px 1px 6px; font-size: 10px; letter-spacing: -.02em; }
 }
 @media (min-width: 900px) { .nast-oblasti { grid-template-columns: 1fr 1fr; } .nast-oblast { min-height: 96px; } }
+
+/* centrování (Přehled: hlavička, bezpečnost; levý panel: pata) */
+.prehled-hlava { flex-direction: column; justify-content: center; text-align: center; }
+.prehled-hlava .akce { justify-content: center; margin-top: 4px; }
+.prehled-bezpecnost { text-align: center; }
+.prehled-bezpecnost .skore-radek { flex-direction: column; justify-content: center; gap: 10px; }
+.prehled-bezpecnost .skore-radek p { margin: 0; max-width: 46ch; }
+.prehled-bezpecnost .prehled-dlazdice { align-items: center; text-align: center; }
+.bocni-pata { align-items: center; text-align: center; }
+.bocni-pata .sync-btn { justify-content: center; text-align: center; }
+.prehled-bezpecnost h2 { justify-content: center; text-align: center; }

@@ -1,5 +1,5 @@
 /* PassSAFE – service worker: aplikace funguje offline. Data trezoru tu nejsou, jen soubory aplikace. */
-const VERZE = 'passsafe-2.4.6';
+const VERZE = 'passsafe-2.4.7';
 const SOUBORY = [
   './', 'index.html', 'oauth.html', 'soukromi.html', 'css/app.css', 'manifest.webmanifest',
   'lib/kdbxweb.min.js', 'lib/argon2.umd.min.js',
@@ -19,7 +19,7 @@ self.addEventListener('fetch', (e) => {
   // nejdřív síť (aby se aktualizace projevily), při výpadku cache.
   // cache: 'no-cache' = vždy se zeptat serveru, jestli se soubor nezměnil (jinak prohlížeč vrací staré kopie)
   e.respondWith(
-    fetch(e.request.mode === 'navigate' ? e.request.url : e.request, { cache: 'no-cache' }).then((r) => {
+    (e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request, { cache: 'no-cache' })).then((r) => {
       if (r.ok) { const kopie = r.clone(); caches.open(VERZE).then((c) => c.put(e.request, kopie)); }
       return r;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('index.html')))

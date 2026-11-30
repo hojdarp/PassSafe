@@ -1057,16 +1057,12 @@
     if (syncZapnuto() && S.sync.spinavy) upozorneni.push(h('li', null, ik('cloud', 16), 'Změny čekají na odeslání na Google Disk'));
     if (!syncZapnuto()) upozorneni.push(h('li', null, ik('cloud', 16), 'Trezor se nesynchronizuje s Google Diskem'));
 
-    const syncTxt = syncZapnuto()
-      ? (S.sync.cas ? 'Synchronizováno ' + datum(S.sync.cas, true) : 'Synchronizace zapnutá') + (S.sync.ucet ? ' · ' + S.sync.ucet : '')
-      : 'Synchronizace vypnutá';
-
     const bannerDisk = bannerSync(polozky.length);
     return h('div', { class: 'obsah prehled' },
       bannerDisk ? h('div', { class: 'prehled-banner' }, bannerDisk) : null,
       h('section', { class: 'karta prehled-hlava' },
         h('div', null, h('h1', null, 'Přehled'), h('p', { class: 'drobne' }, pocetText(polozky.length) + ' v trezoru')),
-        h('div', { class: 'akce vlevo' },
+        h('div', { class: 'akce' },
           h('button', { class: 'btn primarni', onclick: () => novaPolozka() }, ik('plus', 18), 'Nová položka'),
           h('button', { class: 'btn', onclick: () => jdi('generator') }, ik('dice', 18), 'Generátor'),
           h('button', { class: 'btn', onclick: () => zamkni() }, ik('lock', 18), 'Zamknout'))),
@@ -1096,12 +1092,7 @@
           const n = polozky.filter((p) => p.type === k.id).length;
           return h('button', { class: 'prehled-kat', onclick: () => { S.sekce = 'trezor'; S.filtr.typ = k.id; S.filtr.fav = false; S.filtr.problem = null; S.vybrana = null; vykresli(); } },
             ik(k.ikona, 18), h('span', null, k.nazev), h('b', null, String(n)));
-        }))),
-
-      h('section', { class: 'karta' }, h('h2', null, 'Synchronizace a zálohy'),
-        h('div', { class: 'prehled-sync' }, ik('cloud', 20), h('span', null, syncTxt)),
-        h('p', { class: 'drobne' }, 'Uloženo v tomto zařízení ' + (S.ulozeno ? datum(S.ulozeno, true) : 'při posledním odemčení') + '. Zálohu .kdbx stáhneš v Nastavení → Zálohy.'),
-        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn male', onclick: () => { jdi('nastaveni'); S.nastSekce = 'sync'; vykresli(); } }, ik('gear', 16), 'Nastavení synchronizace a záloh')))
+        })))
     );
   }
 
