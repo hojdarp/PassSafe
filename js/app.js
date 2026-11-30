@@ -2,22 +2,35 @@
 (function () {
   'use strict';
 
-  const { TYPY, PORADI, CHRANENE, hostname } = window.PS_TYPY;
+  const Kat = window.PS_Kat;
+  const { hostname, podtitul } = window.PS_TYPY;
   const Trezor = window.PS_Trezor;
   const U = window.PS_Uloziste;
   const G = window.PS_Generator;
-  const VERZE = '1.1.0';
+  const Disk = window.PS_Disk;
+  const Bio = window.PS_Bio;
+  const CFG = window.PS_CONFIG || (window.PS_CONFIG = {});
+  const VERZE = '2.0.0';
+
+  const SCHEMATA = [
+    ['grafit', 'Grafit', '#a1a1aa'], ['tyrkys', 'Tyrkys', '#2dd4bf'], ['modra', 'Modrá', '#60a5fa'],
+    ['fialova', 'Fialová', '#a78bfa'], ['oranzova', 'Oranžová', '#fb923c'], ['zelena', 'Zelená', '#4ade80']
+  ];
 
   // ------------------------------------------------------------ stav
   const S = {
     trezor: null,
     nastaveni: null,
+    sync: {},                   // { zapnuto, fileId, ucet, verze, spinavy, cas } – jen v tomto zařízení
+    syncStav: null,
     sekce: 'trezor',            // trezor | generator | nastaveni | kos
     filtr: { typ: 'vse', stitek: null, fav: false, q: '' },
     razeni: 'nazev',
     vybrana: null,
     ulozeno: null,
     ukladani: Promise.resolve(),
+    venku: 0,                   // běží přihlášení Google / otisk → nezamykat při skrytí
+    cidZeSouboru: !!CFG.googleClientId,
     genVolby: { rezim: 'heslo', delka: 20, male: true, velke: true, cisla: true, symboly: true, bezZamenitelnych: true, slov: 5, oddelovac: '-', velkaPismena: true, cislo: true }
   };
   const app = document.getElementById('app');
@@ -42,15 +55,16 @@
     return el;
   }
   const $ = (sel, root) => (root || document).querySelector(sel);
-  const ikona = (znak, cls) => h('span', { class: 'ik ' + (cls || ''), 'aria-hidden': 'true' }, znak);
+  const ik = (jmeno, velikost, cls) => window.PS_Ikony.svg(jmeno, velikost || 20, cls);
+  const kopie = (x) => JSON.parse(JSON.stringify(x));
 
   function toast(text, typ) {
     const t = h('div', { class: 'toast ' + (typ || '') }, text);
     const box = $('#toasty');
     while (box.children.length >= 2) box.firstChild.remove();
     box.append(t);
-    setTimeout(() => t.classList.add('pryc'), 2600);
-    setTimeout(() => t.remove(), 3000);
+    setTimeout(() => t.classList.add('pryc'), 3200);
+    setTimeout(() => t.remove(), 3600);
   }
 
   function datum(ms, sCasem) {
@@ -60,6 +74,7 @@
     if (sCasem) Object.assign(o, { hour: '2-digit', minute: '2-digit' });
     return d.toLocaleString('cs-CZ', o);
   }
+  const cas = (ms) => new Date(ms || Date.now()).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
 
   function dialog(obsah, opt) {
     opt = opt || {};
@@ -101,11 +116,35 @@
     });
   }
 
-  // ------------------------------------------------------------ motiv
+  function volba(nadpis, text, moznosti) {
+    return new Promise((res) => {
+      let v = null;
+      const d = dialog(h('div', { class: 'dlg-telo' },
+        h('h2', null, nadpis), text ? h('p', null, text) : null,
+        h('div', { class: 'akce svisle' }, moznosti.map(([k, t, cls]) =>
+          h('button', { class: 'btn ' + (cls || ''), onclick: () => { v = k; d.close(); } }, t)))), { onclose: () => res(v) });
+    });
+  }
+
+  function prepinac(zapnuto, onzmena, label) {
+    return h('input', { type: 'checkbox', role: 'switch', class: 'prepinac', checked: zapnuto, 'aria-label': label, onchange: (e) => onzmena(e.target.checked, e.target) });
+  }
+
+  // ------------------------------------------------------------ vzhled
   function pouzijMotiv() {
-    const m = (S.nastaveni && S.nastaveni.motiv) || 'auto';
+    const n = S.nastaveni || {};
+    const m = n.motiv || 'auto';
     if (m === 'auto') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', m);
+    document.documentElement.setAttribute('data-schema', n.schema || 'grafit');
+    pozadi();
+  }
+
+  let pozadiMod = '';
+  function pozadi(mod) {
+    if (mod !== undefined) pozadiMod = mod;
+    const el = $('#pozadi');
+    if (el) el.dataset.mod = S.nastaveni && S.nastaveni.pozadi === false ? '' : pozadiMod;
   }
 
   // ------------------------------------------------------------ schránka
@@ -138,16 +177,20 @@
   }
   ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => window.addEventListener(ev, restartZamku, { passive: true }));
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && S.trezor && S.nastaveni.zamekPriSkryti) {
-      S.ukladani.finally(() => { if (document.hidden) zamkni(); });
+    if (document.hidden && S.trezor && S.nastaveni.zamekPriSkryti && !S.venku) {
+      S.ukladani.finally(() => { if (document.hidden && !S.venku) zamkni(); });
     }
   });
+  // během přihlášení Google nebo přiložení prstu se aplikace na chvíli skryje – to není důvod zamykat
+  async function venku(fn) {
+    S.venku++;
+    try { return await fn(); } finally { setTimeout(() => { S.venku = Math.max(0, S.venku - 1); }, 1500); }
+  }
 
   async function zamkni(zprava) {
     await S.ukladani.catch(() => {});
-    if (backend()) {
-      const st = await U.syncStav();
-      if (st.spinavy) await Promise.race([synchronizuj({ tiche: true }), new Promise((r) => setTimeout(r, 4000))]).catch(() => {});
+    if (syncZapnuto() && S.sync.spinavy && await Disk.maToken()) {
+      await Promise.race([synchronizuj({ tiche: true }), new Promise((r) => setTimeout(r, 4000))]).catch(() => {});
     }
     clearTimeout(syncTimer);
     clearTimeout(zamekTimer);
@@ -169,9 +212,8 @@
       let soubor = false;
       try { soubor = await U.zapisDoSouboru(bytes); } catch (e) { console.warn(e); }
       nastavStav(soubor ? 'soubor' : 'ok');
-      if (!zeSync && backend()) {
-        const st = await U.syncStav();
-        if (!st.spinavy) await U.ulozSyncStav(Object.assign(st, { spinavy: true }));
+      if (!zeSync && syncZapnuto()) {
+        if (!S.sync.spinavy) await ulozSync({ spinavy: true });
         naplanujSync();
       }
     }).catch((e) => {
@@ -187,49 +229,109 @@
     if (!el) return;
     const t = {
       uklada: 'Ukládám…',
-      ok: 'Uloženo ' + datum(S.ulozeno, true).split(' ').pop(),
-      soubor: 'Uloženo i do souboru ' + datum(S.ulozeno, true).split(' ').pop(),
+      ok: 'Uloženo ' + cas(S.ulozeno),
+      soubor: 'Uloženo i do souboru ' + cas(S.ulozeno),
       chyba: 'Chyba ukládání'
     }[st];
     el.textContent = t || '';
     el.className = 'stav ' + st;
   }
 
+  // ------------------------------------------------------------ Google Disk: přihlášení
+  const maClientId = () => !!CFG.googleClientId;
 
-  // ------------------------------------------------------------ synchronizace přes NAS (WebDAV)
+  function textChybyGoogle(e) {
+    return {
+      OKNO_ZABLOKOVANO: 'Prohlížeč zablokoval přihlašovací okno. Povol pro PassSAFE vyskakovací okna a zkus to znovu.',
+      CHYBI_CLIENT_ID: 'Chybí ID klienta Google. Doplň ho v Nastavení → Google Disk.',
+      ZAMITNUTO: 'Přihlášení k Googlu bylo zrušeno.',
+      CHYBI_OPRAVNENI: 'Bez povolení přístupu k souborům na Disku to nepůjde. Při přihlášení přístup povol.',
+      OKNO_ZAVRENO: 'Přihlašovací okno se zavřelo dřív, než přihlášení skončilo.',
+      VYPRSELO: 'Přihlášení trvalo příliš dlouho, zkus to znovu.',
+      NEDOSTUPNE: 'Google Disk není dostupný. Jsi připojený k internetu?',
+      PRIHLASENI: 'Přihlášení ke Googlu vypršelo, přihlas se znovu.',
+      SPATNE_HESLO: 'Špatné hlavní heslo.',
+      NENI_KDBX: 'Soubor na Disku není trezor KeePass.'
+    }[e.message] || e.message;
+  }
+
+  // Musí se volat přímo z kliknutí (okno se otevírá hned, jinak ho prohlížeč zablokuje).
+  function prihlasGoogle(o) {
+    S.venku++;
+    const pr = Disk.prihlas(o);
+    return pr.finally(() => setTimeout(() => { S.venku = Math.max(0, S.venku - 1); }, 1500));
+  }
+
+  // když chybí ID klienta, nejdřív se na něj zeptá; pokračování spustí kliknutím na tlačítko v dialogu
+  function sClientId(pokracuj) {
+    if (maClientId()) return pokracuj();
+    const inp = h('input', { class: 'inp mono', id: 'cid', placeholder: '….apps.googleusercontent.com', spellcheck: 'false', autocomplete: 'off' });
+    const chyba = h('p', { class: 'chyba-txt' });
+    const d = dialog(h('form', {
+      class: 'dlg-telo', onsubmit: (e) => {
+        e.preventDefault();
+        const v = inp.value.trim();
+        if (!/\.apps\.googleusercontent\.com$/.test(v)) { chyba.textContent = 'ID klienta končí na .apps.googleusercontent.com'; return; }
+        CFG.googleClientId = v;
+        S.nastaveni.googleClientId = v;
+        U.ulozNastaveni(S.nastaveni);
+        d.close();
+        pokracuj();
+      }
+    }, h('h2', null, 'ID klienta Google'),
+    h('p', { class: 'drobne' }, 'Aplikace se ke Google Disku přihlašuje přes tvůj vlastní projekt v Google Cloud. Vlož jeho ID klienta (typ Webová aplikace).'),
+    inp, chyba,
+    h('div', { class: 'akce' }, h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Zrušit'),
+      h('button', { type: 'submit', class: 'btn primarni' }, 'Pokračovat k přihlášení'))));
+    inp.focus();
+  }
+
+  // ------------------------------------------------------------ synchronizace s Google Diskem
   let syncTimer = null, syncBezi = null;
+  const syncZapnuto = () => !!(S.sync && S.sync.zapnuto);
+
+  async function ulozSync(zmena) {
+    S.sync = zmena === null ? {} : Object.assign({}, S.sync, zmena);
+    await U.ulozSyncStav(S.sync);
+  }
 
   function backend() {
-    const u = S.trezor && S.trezor.syncUdaje();
-    return u && u.url ? window.PS_WebDav.vytvor(u) : null;
+    if (!syncZapnuto()) return null;
+    return Disk.backend(async () => S.sync.fileId || null, async (id) => ulozSync({ fileId: id }));
   }
 
   function naplanujSync(ms) {
     clearTimeout(syncTimer);
-    if (backend()) syncTimer = setTimeout(() => synchronizuj().catch(() => {}), ms == null ? 1500 : ms);
+    if (syncZapnuto()) syncTimer = setTimeout(() => synchronizuj().catch(() => {}), ms == null ? 1500 : ms);
   }
+
+  const SYNC_IKONA = { nic: 'sync', ok: 'syncOk', bezi: 'sync', offline: 'syncOff', chyba: 'syncErr', prihlasit: 'google' };
 
   function stavSync(st, text) {
     S.syncStav = { st, text };
     document.querySelectorAll('[data-sync]').forEach((el) => {
       el.dataset.sync = st;
       el.title = text;
+      el.setAttribute('aria-label', text);
       const t = el.querySelector('.sync-txt');
       if (t) t.textContent = text;
+      const i = el.querySelector('.ik');
+      if (i) i.replaceWith(ik(SYNC_IKONA[st] || 'sync', 18));
     });
+    const k = $('#disk-stav');
+    if (k) k.textContent = popisSync();
   }
 
-  function volba(nadpis, text, moznosti) {
-    return new Promise((res) => {
-      let v = null;
-      const d = dialog(h('div', { class: 'dlg-telo' },
-        h('h2', null, nadpis), h('p', null, text),
-        h('div', { class: 'akce svisle' }, moznosti.map(([k, t, cls]) =>
-          h('button', { class: 'btn ' + (cls || ''), onclick: () => { v = k; d.close(); } }, t)))), { onclose: () => res(v) });
-    });
+  function popisSync() {
+    if (!syncZapnuto()) return 'Vypnuto – trezor je jen v tomto zařízení.';
+    const t = [];
+    if (S.syncStav) t.push(S.syncStav.text);
+    if (S.sync.cas) t.push('poslední synchronizace ' + datum(S.sync.cas, true));
+    if (S.sync.spinavy) t.push('změny čekají na odeslání');
+    return t.join(' · ');
   }
 
-  async function sloucVzdalene(trezor, bytes, b, verze, tiche, prvni) {
+  async function sloucVzdalene(trezor, bytes, tiche, prvni) {
     let heslo = null;
     for (;;) {
       try {
@@ -240,29 +342,29 @@
         if (tiche) throw new Error('ZRUSENO');
         if (e.message === 'SPATNE_HESLO' && prvni && heslo == null) e.message = 'JINY_TREZOR';
         if (e.message === 'SPATNE_HESLO') {
-          heslo = await zeptejHeslo('Trezor na NAS má jiné heslo', heslo == null
+          heslo = await zeptejHeslo('Trezor na Disku má jiné heslo', heslo == null
             ? 'Hlavní heslo bylo asi změněno na jiném zařízení. Zadej ho a převezmu ho i tady.'
             : 'Heslo nesouhlasí, zkus to znovu.');
           if (heslo == null) throw new Error('ZRUSENO');
           continue;
         }
         if (e.message === 'JINY_TREZOR') {
-          const v = await volba('Na NAS je jiný trezor', prvni
-            ? 'Na NAS už je uložený trezor, který nejde sloučit s tímto (jiný trezor nebo jiné hlavní heslo). Co s ním?'
-            : 'Soubor na NAS patří k jinému trezoru, takže se nedá sloučit. Co s ním?', [
-            ['nas', 'Použít trezor z NAS (tento zůstane v historii verzí)', 'primarni'],
-            ['tento', 'Přepsat NAS tímto trezorem', 'nebezpeci'],
+          const v = await volba('Na Google Disku je jiný trezor', prvni
+            ? 'Na Disku už je uložený trezor PassSAFE, který nejde sloučit s tímto (jiný trezor nebo jiné hlavní heslo). Co s ním?'
+            : 'Soubor na Disku patří k jinému trezoru, takže se nedá sloučit. Co s ním?', [
+            ['disk', 'Použít trezor z Disku (tento zůstane v historii verzí)', 'primarni'],
+            ['tento', 'Přepsat Disk tímto trezorem', 'nebezpeci'],
             [null, 'Zrušit']]);
           if (v === 'tento') return 'prepsat';
-          if (v !== 'nas') throw new Error('ZRUSENO');
+          if (v !== 'disk') throw new Error('ZRUSENO');
           let t = null;
-          for (let h0 = null; !t;) {
-            h0 = await zeptejHeslo('Heslo trezoru z NAS', 'Zadej hlavní heslo trezoru, který je na NAS.');
+          while (!t) {
+            const h0 = await zeptejHeslo('Heslo trezoru z Disku', 'Zadej hlavní heslo trezoru, který je na Google Disku.');
             if (h0 == null) throw new Error('ZRUSENO');
             try { t = await Trezor.otevri(bytes, h0); } catch (x) { toast('Špatné heslo', 'chyba'); }
           }
-          if (!t.syncUdaje()) t.nastavSyncUdaje(trezor.syncUdaje());
           S.trezor = t; S.vybrana = null;
+          if (Bio) Bio.vypni().catch(() => {});
           return 'nahrazeno';
         }
         throw e;
@@ -276,40 +378,45 @@
     syncBezi = (async () => {
       const b = backend();
       if (!b || !S.trezor) return;
+      if (!(await Disk.maToken())) { stavSync('prihlasit', 'Klepni pro připojení Google Disku'); return; }
       let trezor = S.trezor;
-      stavSync('bezi', 'Synchronizuji s NAS…');
+      stavSync('bezi', 'Synchronizuji s Google Diskem…');
       try {
         await S.ukladani;
         for (let pokus = 0; pokus < 4; pokus++) {
-          const st = await U.syncStav();
           const vzdal = await b.stav();
           const zmenyPred = S.zmeny || 0;
           let nahrat = false, ocekavana = null;
           if (!vzdal) { nahrat = true; ocekavana = null; }
-          else if (vzdal.verze === st.verze) {
-            if (!st.spinavy) { await U.ulozSyncStav(Object.assign(st, { cas: Date.now() })); break; }
+          else if (vzdal.verze === S.sync.verze) {
+            if (!S.sync.spinavy) { await ulozSync({ cas: Date.now() }); break; }
             nahrat = true; ocekavana = vzdal.verze;
           } else {
             const d = await b.stahni();
-            const vysledek = await sloucVzdalene(trezor, d.bytes, b, d.verze, o.tiche, !st.verze);
+            if (!d) continue;
+            const vysledek = await sloucVzdalene(trezor, d.bytes, o.tiche, !S.sync.verze);
             if (vysledek === 'nahrazeno') {
               trezor = S.trezor;
+              trezor.nactiKategorie();
               await uloz(true);
-              await U.ulozSyncStav({ verze: d.verze, spinavy: false, cas: Date.now() });
+              await ulozSync({ verze: d.verze, spinavy: false, cas: Date.now() });
               vykresli();
               break;
             }
             if (S.trezor !== trezor) return;
-            await uloz(true);
-            await U.ulozSyncStav(Object.assign(st, { spinavy: true }));
+            if (vysledek === 'slouceno') {
+              trezor.nactiKategorie();
+              await uloz(true);
+              if (!document.querySelector('dialog[open]')) vykresli();
+            }
+            await ulozSync({ spinavy: true });
             nahrat = true; ocekavana = d.verze;
-            if (!document.querySelector('dialog[open]')) vykresli();
           }
           if (nahrat) {
             try {
               const r = await b.nahraj(await trezor.uloz(), ocekavana);
               const zmeneno = (S.zmeny || 0) !== zmenyPred;
-              await U.ulozSyncStav({ verze: r.verze, spinavy: zmeneno, cas: Date.now() });
+              await ulozSync({ verze: r.verze, spinavy: zmeneno, cas: Date.now() });
               if (zmeneno) naplanujSync(500);
             } catch (e) {
               if (e.message === 'KONFLIKT') continue;
@@ -319,14 +426,17 @@
           break;
         }
         await U.oznacZalohu();
-        stavSync('ok', 'Synchronizováno ' + new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }));
-        if (o.rucne) toast('Synchronizováno s NAS');
+        stavSync('ok', 'Synchronizováno ' + cas());
+        if (o.rucne) toast('Synchronizováno s Google Diskem');
       } catch (e) {
         console.warn('sync', e);
+        if (e.message === 'PRIHLASENI') {
+          stavSync('prihlasit', 'Klepni pro připojení Google Disku');
+          if (o.rucne) toast(textChybyGoogle(e), 'chyba');
+          return;
+        }
         const txt = {
-          NEDOSTUPNE: 'NAS nedostupný – změny počkají (je zapnutý Tailscale?)',
-          PRIHLASENI: 'NAS odmítl jméno nebo heslo',
-          SLOZKA: 'Složka na NAS neexistuje',
+          NEDOSTUPNE: 'Bez připojení – změny počkají',
           ZRUSENO: 'Synchronizace přerušena'
         }[e.message] || ('Chyba synchronizace: ' + e.message);
         stavSync(e.message === 'NEDOSTUPNE' ? 'offline' : 'chyba', txt);
@@ -338,22 +448,55 @@
     return syncBezi;
   }
 
+  // tlačítko stavu synchronizace; když vypršelo přihlášení, klepnutí otevře přihlášení Google
+  function klikSync() {
+    if (S.syncStav && S.syncStav.st === 'prihlasit') {
+      if (!maClientId()) return sClientId(klikSync);
+      prihlasGoogle({ hint: S.sync.ucet })
+        .then(() => synchronizuj({ rucne: true }))
+        .catch((e) => toast(textChybyGoogle(e), 'chyba'));
+      return;
+    }
+    synchronizuj({ rucne: true });
+  }
+
   function syncTlacitko(cls) {
-    if (!backend()) return null;
-    const st = S.syncStav || { st: 'nic', text: 'Synchronizace s NAS' };
-    return h('button', { class: 'sync-btn ' + (cls || ''), 'data-sync': st.st, title: st.text, 'aria-label': 'Synchronizovat s NAS', onclick: () => synchronizuj({ rucne: true }) },
-      h('span', { class: 'sync-ik', 'aria-hidden': 'true' }, '⇅'), h('span', { class: 'sync-txt' }, st.text));
+    if (!syncZapnuto()) return null;
+    const st = S.syncStav || { st: 'nic', text: 'Google Disk' };
+    return h('button', { class: 'sync-btn ' + (cls || ''), 'data-sync': st.st, title: st.text, 'aria-label': st.text, onclick: klikSync },
+      ik(SYNC_IKONA[st.st] || 'sync', 18), h('span', { class: 'sync-txt' }, st.text));
   }
 
   setInterval(() => { if (S.trezor && !document.hidden) naplanujSync(0); }, 3 * 60000);
   window.addEventListener('online', () => naplanujSync(500));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) naplanujSync(500); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.trezor) naplanujSync(500); });
+
+  // připojení Disku k otevřenému trezoru (i změna účtu)
+  function pripojDisk() {
+    if (!maClientId()) return sClientId(pripojDisk);
+    prihlasGoogle({ vybratUcet: true }).then(async () => {
+      const ucet = await Disk.ucet();
+      await ulozSync({ zapnuto: true, fileId: null, verze: null, ucet, spinavy: true, cas: 0 });
+      await synchronizuj({ rucne: true });
+      vykresli();
+    }).catch((e) => toast(textChybyGoogle(e), 'chyba'));
+  }
+
+  async function odpojDisk() {
+    if (!(await potvrd('Odpojit Google Disk?', 'Trezor zůstane v tomto zařízení i na Disku, jen se přestanou synchronizovat.', 'Odpojit'))) return;
+    await S.ukladani;
+    await Disk.odhlas();
+    await ulozSync(null);
+    S.syncStav = null;
+    vykresli();
+  }
 
   // ------------------------------------------------------------ úvodní obrazovky
   function obal(...deti) {
+    pozadi('prihlaseni');
     app.replaceChildren(h('main', { class: 'uvod' },
       h('div', { class: 'uvod-karta' },
-        h('div', { class: 'logo' }, h('img', { src: 'icons/icon.svg', alt: '', width: 64, height: 64 })),
+        h('div', { class: 'logo' }, ik('shield', 38)),
         h('h1', null, 'PassSAFE'),
         ...deti)));
   }
@@ -362,12 +505,39 @@
     const souborInp = h('input', { type: 'file', accept: '.kdbx', hidden: true, onchange: () => importuj(souborInp.files[0], true) });
     obal(
       h('p', { class: 'podnadpis' }, 'Osobní šifrovaný trezor hesel. Data se šifrují jen v tomto zařízení.'),
-      h('button', { class: 'btn primarni velke', onclick: obrazovkaVytvor }, 'Vytvořit nový trezor'),
-      h('button', { class: 'btn velke', onclick: otevriZNas }, 'Otevřít trezor z NAS'),
-      h('button', { class: 'btn velke', onclick: () => souborInp.click() }, 'Otevřít existující soubor .kdbx'),
+      h('button', { class: 'btn primarni velke', onclick: () => sClientId(otevriZDisku) }, ik('google'), 'Otevřít trezor z Google Disku'),
+      h('button', { class: 'btn velke', onclick: () => obrazovkaVytvor() }, ik('plus'), 'Vytvořit nový trezor'),
+      h('button', { class: 'btn velke', onclick: () => souborInp.click() }, ik('upload'), 'Otevřít soubor .kdbx'),
       souborInp,
-      h('p', { class: 'drobne' }, 'Soubor je ve formátu KeePass (KDBX4), otevřeš ho i v KeePassXC nebo KeePassDX.')
+      h('p', { class: 'drobne' }, 'Trezor je ve formátu KeePass (KDBX4), otevřeš ho i v KeePassXC nebo KeePassDX.'),
+      h('p', { class: 'drobne' }, h('a', { href: 'soukromi.html', target: '_blank', rel: 'noopener' }, 'Zásady ochrany soukromí'))
     );
+  }
+
+  // otevře existující trezor z Google Disku (volá se z kliknutí)
+  function otevriZDisku() {
+    prihlasGoogle({ vybratUcet: true }).then(async () => {
+      const ucet = await Disk.ucet();
+      const f = await Disk.najdiSoubor();
+      if (!f) {
+        const v = await volba('Na Disku zatím žádný trezor není', `Na Google Disku${ucet ? ' účtu ' + ucet : ''} jsem nenašel složku PassSAFE s trezorem. Vytvoř nový trezor, uloží se tam.`, [
+          ['novy', 'Vytvořit nový trezor na Disku', 'primarni'], [null, 'Zavřít']]);
+        if (v === 'novy') obrazovkaVytvor({ disk: ucet });
+        return;
+      }
+      const bytes = await Disk.stahniId(f.id);
+      let t = null;
+      while (!t) {
+        const heslo = await zeptejHeslo('Hlavní heslo', `Trezor z Google Disku${ucet ? ' (' + ucet + ')' : ''}. Zadej jeho hlavní heslo.`);
+        if (heslo == null) return;
+        try { t = await Trezor.otevri(bytes, heslo); } catch (e) { toast(textChybyGoogle(e), 'chyba'); if (e.message !== 'SPATNE_HESLO') return; }
+      }
+      S.trezor = t;
+      await ulozSync({ zapnuto: true, fileId: f.id, ucet, verze: String(f.version), spinavy: false, cas: Date.now() });
+      await uloz(true);
+      toast('Trezor stažen z Google Disku');
+      spustTrezor();
+    }).catch((e) => toast(textChybyGoogle(e), 'chyba'));
   }
 
   function silomer(inp) {
@@ -385,7 +555,8 @@
     return h('div', null, bar, txt);
   }
 
-  function obrazovkaVytvor() {
+  function obrazovkaVytvor(o) {
+    o = o || {};
     const h1 = h('input', { type: 'password', class: 'inp', id: 'nove-heslo', autocomplete: 'new-password', minlength: 10, required: true });
     const h2 = h('input', { type: 'password', class: 'inp', id: 'nove-heslo2', autocomplete: 'new-password', required: true });
     const rozumim = h('input', { type: 'checkbox', id: 'rozumim', required: true });
@@ -402,6 +573,8 @@
         try {
           S.trezor = await Trezor.vytvor(h1.value, 'PassSAFE');
           h1.value = h2.value = '';
+          if (o.disk != null) await ulozSync({ zapnuto: true, fileId: null, verze: null, ucet: o.disk, spinavy: true, cas: 0 });
+          else await ulozSync(null);
           await uloz();
           toast('Trezor je vytvořený');
           spustTrezor();
@@ -419,15 +592,23 @@
     h('label', { class: 'check' }, rozumim, ' Rozumím, že zapomenuté hlavní heslo nejde obnovit a data by byla ztracená.'),
     chyba, btn,
     h('button', { type: 'button', class: 'btn text', onclick: obrazovkaUvod }, 'Zpět'));
-    obal(h('p', { class: 'podnadpis' }, 'Nastav hlavní heslo. Je to jediné heslo, které si budeš pamatovat.'), form);
+    obal(h('p', { class: 'podnadpis' }, o.disk != null
+      ? 'Nový trezor se uloží na tvůj Google Disk do složky PassSAFE. Nastav hlavní heslo.'
+      : 'Nastav hlavní heslo. Je to jediné heslo, které si budeš pamatovat.'), form);
     h1.focus();
+  }
+
+  async function otevrenoHeslem(z, heslo) {
+    S.trezor = await Trezor.otevri(z.bytes, heslo);
+    S.ulozeno = z.cas;
+    spustTrezor();
   }
 
   async function obrazovkaZamceno(zprava) {
     const ulozeny = await U.nactiTrezor();
     if (!ulozeny) return obrazovkaUvod();
     const inp = h('input', { type: 'password', class: 'inp', id: 'hlavni-heslo', autocomplete: 'current-password', placeholder: 'Hlavní heslo', 'aria-label': 'Hlavní heslo', required: true });
-    const chyba = h('p', { class: 'chyba-txt' }, zprava && !zprava.startsWith('!') ? '' : '');
+    const chyba = h('p', { class: 'chyba-txt' });
     const btn = h('button', { type: 'submit', class: 'btn primarni velke' }, 'Odemknout');
     const form = h('form', {
       class: 'formular',
@@ -438,11 +619,8 @@
         // požádat o přístup k propojenému souboru, dokud trvá kliknutí uživatele
         U.opravneniSouboru(true).catch(() => {});
         try {
-          const z = await U.nactiTrezor();
-          S.trezor = await Trezor.otevri(z.bytes, inp.value);
-          S.ulozeno = z.cas;
+          await otevrenoHeslem(await U.nactiTrezor(), inp.value);
           inp.value = '';
-          spustTrezor();
         } catch (err) {
           btn.disabled = false; btn.textContent = 'Odemknout';
           chyba.textContent = err.message === 'SPATNE_HESLO' ? 'Špatné hlavní heslo.' : 'Trezor se nepodařilo otevřít: ' + err.message;
@@ -450,12 +628,37 @@
         }
       }
     }, inp, chyba, btn);
+
+    const bioZap = Bio && await Bio.zapnuto().catch(() => false);
+    const odemkniOtiskem = async () => {
+      chyba.textContent = '';
+      let heslo;
+      try {
+        heslo = await venku(() => Bio.odemkni());
+      } catch (e) {
+        if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') chyba.textContent = 'Otisk se nepodařilo ověřit: ' + (e.message || e.name);
+        return;
+      }
+      try {
+        await otevrenoHeslem(await U.nactiTrezor(), heslo);
+      } catch (err) {
+        if (err.message === 'SPATNE_HESLO') {
+          await Bio.vypni();
+          chyba.textContent = 'Hlavní heslo se mezitím změnilo, otisk jsem vypnul. Odemkni heslem a otisk zapni znovu v Nastavení.';
+          if (otisk) otisk.remove();
+        } else chyba.textContent = 'Trezor se nepodařilo otevřít: ' + err.message;
+      }
+    };
+    const otisk = bioZap ? h('button', { type: 'button', class: 'otisk', 'aria-label': 'Odemknout otiskem prstu', title: 'Odemknout otiskem prstu', onclick: odemkniOtiskem }, ik('finger', 56)) : null;
+
     obal(
-      zprava ? h('p', { class: 'info-txt' }, zprava) : h('p', { class: 'podnadpis' }, 'Trezor je zamčený.'),
+      zprava ? h('p', { class: 'info-txt' }, zprava) : h('p', { class: 'podnadpis' }, bioZap ? 'Přilož prst, nebo zadej hlavní heslo.' : 'Trezor je zamčený.'),
+      otisk,
       form,
       h('p', { class: 'drobne' }, 'Naposledy uloženo ' + datum(ulozeny.cas, true))
     );
-    inp.focus();
+    if (otisk && !zprava) setTimeout(() => { if (!S.trezor && document.body.contains(otisk)) odemkniOtiskem(); }, 300);
+    else if (!matchMedia('(pointer: coarse)').matches) inp.focus();
   }
 
   async function importuj(soubor, novy) {
@@ -471,11 +674,15 @@
       return;
     }
     if (!novy) {
-      const ok = await potvrd('Nahradit trezor?', `Aktuální trezor nahradím souborem ${soubor.name}. Současná verze zůstane v historii verzí.`, 'Nahradit', true);
+      const ok = await potvrd('Nahradit trezor?', `Aktuální trezor nahradím souborem ${soubor.name}. Současná verze zůstane v historii verzí.` +
+        (syncZapnuto() ? ' Změna se pak promítne i na Google Disk.' : ''), 'Nahradit', true);
       if (!ok) return;
     }
     if (t.db.header.versionMajor < 4) t.db.upgrade();
     S.trezor = t;
+    if (novy) await ulozSync(null);
+    else if (syncZapnuto()) await ulozSync({ verze: '__nahrazeno__', spinavy: true });
+    if (Bio) Bio.vypni().catch(() => {});
     await uloz();
     toast('Soubor otevřen a uložen do trezoru');
     S.vybrana = null;
@@ -484,45 +691,49 @@
 
   // ------------------------------------------------------------ hlavní obrazovka
   function spustTrezor() {
+    S.trezor.nactiKategorie();
+    if (S.filtr.typ !== 'vse' && !Kat.existuje(S.filtr.typ)) S.filtr.typ = 'vse';
     restartZamku();
     U.opravneniSouboru(false).then((st) => {
       if (st === 'prompt') toast('Propojený soubor zálohy potřebuje znovu povolit v Nastavení', 'info');
     }).catch(() => {});
+    if (syncZapnuto() && !S.syncStav) S.syncStav = { st: 'nic', text: 'Google Disk' };
     vykresli();
-    if (backend()) synchronizuj();
+    if (syncZapnuto()) synchronizuj();
   }
 
   const NAV = [
-    { id: 'trezor', txt: 'Trezor', ik: '🔐' },
-    { id: 'generator', txt: 'Generátor', ik: '🎲' },
-    { id: 'nastaveni', txt: 'Nastavení', ik: '⚙️' }
+    { id: 'trezor', txt: 'Trezor', ik: 'lock' },
+    { id: 'generator', txt: 'Generátor', ik: 'dice' },
+    { id: 'nastaveni', txt: 'Nastavení', ik: 'gear' }
   ];
 
   function jdi(sekce) {
     S.sekce = sekce;
     S.vybrana = null;
     vykresli();
+    window.scrollTo(0, 0);
   }
 
   function vykresli() {
     if (!S.trezor) return;
     const polozky = S.trezor.polozky(false);
     const bocni = h('nav', { class: 'bocni', 'aria-label': 'Hlavní navigace' },
-      h('div', { class: 'bocni-logo' }, h('img', { src: 'icons/icon.svg', alt: '', width: 28, height: 28 }), h('span', null, 'PassSAFE')),
-      NAV.map((n) => h('button', { class: 'nav-pol' + (S.sekce === n.id ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ikona(n.ik), n.txt)),
-      h('div', { class: 'bocni-nadpis' }, 'Typy'),
-      PORADI.map((t) => {
-        const pocet = polozky.filter((p) => p.type === t).length;
+      h('div', { class: 'bocni-logo' }, ik('shield', 26), h('span', null, 'PassSAFE')),
+      NAV.map((n) => h('button', { class: 'nav-pol' + (S.sekce === n.id ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik), n.txt)),
+      h('div', { class: 'bocni-nadpis' }, 'Kategorie'),
+      Kat.seznam().map((k) => {
+        const pocet = polozky.filter((p) => p.type === k.id).length;
         return h('button', {
-          class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.typ === t ? ' aktivni' : ''),
-          onclick: () => { S.sekce = 'trezor'; S.filtr.typ = t; S.vybrana = null; vykresli(); }
-        }, ikona(TYPY[t].ikona), TYPY[t].mnozne, h('span', { class: 'pocet' }, pocet || ''));
+          class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.typ === k.id ? ' aktivni' : ''),
+          onclick: () => { S.sekce = 'trezor'; S.filtr.typ = k.id; S.vybrana = null; vykresli(); }
+        }, ik(k.ikona, 18), k.nazev, h('span', { class: 'pocet' }, pocet || ''));
       }),
-      h('button', { class: 'nav-pol male' + (S.sekce === 'kos' ? ' aktivni' : ''), onclick: () => jdi('kos') }, ikona('🗑️'), 'Koš'),
+      h('button', { class: 'nav-pol male' + (S.sekce === 'kos' ? ' aktivni' : ''), onclick: () => jdi('kos') }, ik('trash', 18), 'Koš'),
       h('div', { class: 'bocni-pata' },
         syncTlacitko(),
         h('span', { id: 'stav-ulozeni', class: 'stav' }),
-        h('button', { class: 'btn male', onclick: () => zamkni() }, ikona('🔒'), 'Zamknout'))
+        h('button', { class: 'btn male', onclick: () => zamkni() }, ik('lock', 18), 'Zamknout'))
     );
 
     let obsah;
@@ -532,24 +743,27 @@
     else obsah = sekceTrezor(polozky);
 
     const spodni = h('nav', { class: 'spodni', 'aria-label': 'Navigace' },
-      NAV.map((n) => h('button', { class: 'spodni-pol' + (S.sekce === n.id || (n.id === 'trezor' && S.sekce === 'kos') ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ikona(n.ik), h('span', null, n.txt))));
+      NAV.map((n) => h('button', { class: 'spodni-pol' + (S.sekce === n.id || (n.id === 'trezor' && S.sekce === 'kos') ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik, 22), h('span', null, n.txt))));
 
+    pozadi(S.sekce === 'trezor' ? 'seznam' : 'jine');
     app.replaceChildren(h('div', { class: 'rozlozeni sekce-' + S.sekce + (S.vybrana ? ' s-detailem' : '') }, bocni, obsah, spodni));
     if (S.ulozeno) nastavStav('ok');
   }
 
   // ---------------- seznam položek
+  const norm = (x) => String(x || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9@.]+/g, '');
+
   function filtruj(polozky) {
     const f = S.filtr;
-    const norm = (x) => String(x || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9@.]+/g, '');
     const q = norm(f.q);
     let out = polozky.filter((p) => {
       if (f.typ !== 'vse' && p.type !== f.typ) return false;
       if (f.fav && !p.fav) return false;
       if (f.stitek && !p.tags.includes(f.stitek)) return false;
       if (!q) return true;
-      const hledat = [p.title, p.notes, p.tags.join(' '), TYPY[p.type].nazev];
-      for (const d of TYPY[p.type].pole) if (!CHRANENE.has(d.kind)) hledat.push(p.f[d.k]);
+      const def = Kat.def(p.type);
+      const hledat = [p.title, p.notes, p.tags.join(' '), def.nazev];
+      for (const d of Kat.vsechnaPole(def)) if (!Kat.CHRANENE.has(d.kind)) hledat.push(p.f[d.kdbx]);
       for (const c of p.custom) { hledat.push(c.name); if (!c.hidden) hledat.push(c.value); }
       return norm(hledat.join(' ')).includes(q);
     });
@@ -564,10 +778,10 @@
       type: 'search', class: 'inp hledat', id: 'hledat', placeholder: 'Hledat…', value: S.filtr.q, 'aria-label': 'Hledat',
       oninput: (e) => { S.filtr.q = e.target.value; prekresliSeznam(polozky); }
     });
-    const cipy = h('div', { class: 'cipy', role: 'toolbar', 'aria-label': 'Filtr typu' },
+    const cipy = h('div', { class: 'cipy', role: 'toolbar', 'aria-label': 'Filtr kategorie' },
       h('button', { class: 'cip' + (S.filtr.typ === 'vse' && !S.filtr.fav ? ' aktivni' : ''), onclick: () => { S.filtr.typ = 'vse'; S.filtr.fav = false; vykresli(); } }, 'Vše'),
-      h('button', { class: 'cip' + (S.filtr.fav ? ' aktivni' : ''), onclick: () => { S.filtr.fav = !S.filtr.fav; vykresli(); } }, '★ Oblíbené'),
-      PORADI.map((t) => h('button', { class: 'cip' + (S.filtr.typ === t ? ' aktivni' : ''), onclick: () => { S.filtr.typ = S.filtr.typ === t ? 'vse' : t; vykresli(); } }, TYPY[t].mnozne))
+      h('button', { class: 'cip' + (S.filtr.fav ? ' aktivni' : ''), onclick: () => { S.filtr.fav = !S.filtr.fav; vykresli(); } }, ik('star', 14), 'Oblíbené'),
+      Kat.seznam().map((k) => h('button', { class: 'cip' + (S.filtr.typ === k.id ? ' aktivni' : ''), onclick: () => { S.filtr.typ = S.filtr.typ === k.id ? 'vse' : k.id; vykresli(); } }, ik(k.ikona, 14), k.nazev))
     );
     const stitky = S.trezor.stitky();
     const stitkyEl = stitky.length ? h('div', { class: 'cipy stitky', 'aria-label': 'Štítky' },
@@ -580,19 +794,17 @@
     const seznam = h('ul', { class: 'seznam', id: 'seznam' });
     naplnSeznam(seznam, vysledky, polozky.length);
 
-    const zaloha = upozorneniZaloha(polozky.length);
-
     const sloupec = h('section', { class: 'sloupec-seznam' },
       h('header', { class: 'hlavicka' },
         h('div', { class: 'hlavicka-radek' }, hledani,
-          h('button', { class: 'btn primarni pc-jen', 'aria-label': 'Přidat položku', onclick: () => novaPolozka() }, '+ Nová'),
+          h('button', { class: 'btn primarni pc-jen', 'aria-label': 'Přidat položku', onclick: () => novaPolozka() }, ik('plus', 18), 'Nová'),
           syncTlacitko('mobil-jen ikonove'),
-          h('button', { class: 'btn ikonove mobil-jen', 'aria-label': 'Zamknout', onclick: () => zamkni() }, ikona('🔒'))),
+          h('button', { class: 'btn ikonove mobil-jen', 'aria-label': 'Zamknout', title: 'Zamknout', onclick: () => zamkni() }, ik('lock'))),
         cipy, stitkyEl,
         h('div', { class: 'radek-info' }, h('span', { id: 'pocet-vysledku' }, pocetText(vysledky.length)), razeni)),
-      zaloha,
+      upozorneni(polozky.length),
       seznam,
-      h('button', { class: 'fab', 'aria-label': 'Přidat položku', onclick: () => novaPolozka() }, '+'));
+      h('button', { class: 'fab', 'aria-label': 'Přidat položku', onclick: () => novaPolozka() }, ik('plus', 28)));
 
     const detail = h('section', { class: 'sloupec-detail' }, S.vybrana ? detailPolozky(S.vybrana) : prazdnyDetail(polozky.length));
     return h('div', { class: 'obsah dva-sloupce' }, sloupec, detail);
@@ -615,36 +827,33 @@
       return;
     }
     for (const p of vysledky) {
-      const typ = TYPY[p.type];
-      const heslo = p.f.password;
+      const def = Kat.def(p.type);
+      const heslo = p.f.Password;
       ul.append(h('li', { class: 'polozka' + (S.vybrana === p.id ? ' vybrana' : '') },
         h('button', { class: 'polozka-hlavni', onclick: () => { S.vybrana = p.id; vykresli(); } },
-          h('span', { class: 'avatar t-' + typ.barva, 'aria-hidden': 'true' }, typ.ikona),
+          h('span', { class: 'avatar', 'aria-hidden': 'true' }, ik(def.ikona)),
           h('span', { class: 'polozka-text' },
-            h('span', { class: 'polozka-nazev' }, p.fav ? '★ ' : '', p.title || 'Bez názvu'),
-            h('span', { class: 'polozka-pod' }, typ.podtitul(p) || typ.nazev))),
-        heslo ? h('button', { class: 'btn ikonove kopir', title: 'Kopírovat heslo', 'aria-label': 'Kopírovat heslo ' + p.title, onclick: () => kopiruj(heslo, 'Heslo zkopírováno') }, ikona('⧉')) : null));
+            h('span', { class: 'polozka-nazev' }, p.fav ? ik('star', 14, 'hvezdicka') : null, p.title || 'Bez názvu'),
+            h('span', { class: 'polozka-pod' }, podtitul(p) || def.nazev))),
+        heslo ? h('button', { class: 'btn ikonove kopir', title: 'Kopírovat heslo', 'aria-label': 'Kopírovat heslo ' + p.title, onclick: () => kopiruj(heslo, 'Heslo zkopírováno') }, ik('copy')) : null));
     }
   }
 
-  function upozorneniZaloha(pocet) {
+  function upozorneni(pocet) {
+    if (!syncZapnuto()) {
+      return h('div', { class: 'banner' },
+        h('span', null, 'Trezor je zatím jen v tomto zařízení.'),
+        h('button', { class: 'btn male primarni', onclick: pripojDisk }, ik('google', 16), 'Připojit Google Disk'));
+    }
     if (!pocet) return null;
-    const el = h('div', { class: 'banner', hidden: true });
-    U.posledniZaloha().then((t) => {
-      if (Date.now() - t > 30 * 864e5) {
-        el.hidden = false;
-        el.append(h('span', null, t ? `Poslední záloha na disk: ${datum(t)}.` : 'Trezor ještě nemá zálohu mimo prohlížeč.'),
-          h('button', { class: 'btn male primarni', onclick: exportuj }, 'Zálohovat'));
-      }
-    });
-    return el;
+    return null;
   }
 
   function prazdnyDetail(pocet) {
     return h('div', { class: 'detail-prazdny' },
-      h('img', { src: 'icons/icon.svg', alt: '', width: 72, height: 72 }),
+      ik('shield', 72),
       h('p', null, pocet ? 'Vyber položku ze seznamu.' : 'Začni přidáním první položky.'),
-      h('button', { class: 'btn primarni', onclick: () => novaPolozka() }, '+ Nová položka'));
+      h('button', { class: 'btn primarni', onclick: () => novaPolozka() }, ik('plus', 18), 'Nová položka'));
   }
 
   // ---------------- detail položky
@@ -655,37 +864,57 @@
     const val = h(o.vice ? 'pre' : 'span', { class: 'pole-hodnota' + (skryte ? ' skryte' : '') + (o.mono ? ' mono' : '') }, skryte ? '••••••••••' : hodnota);
     let odkryto = false;
     const oko = skryte ? h('button', {
-      class: 'btn ikonove', 'aria-label': 'Zobrazit', title: 'Zobrazit / skrýt',
+      class: 'btn ikonove', 'aria-label': 'Zobrazit ' + label, title: 'Zobrazit / skrýt',
       onclick: () => { odkryto = !odkryto; val.textContent = odkryto ? hodnota : '••••••••••'; val.classList.toggle('skryte', !odkryto); }
-    }, ikona('👁')) : null;
-    const odkaz = o.url ? h('a', { class: 'btn ikonove', href: /^[a-z]+:\/\//i.test(hodnota) ? hodnota : 'https://' + hodnota, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Otevřít', title: 'Otevřít' }, ikona('↗')) : null;
+    }, ik('eye')) : null;
+    const odkaz = o.url ? h('a', { class: 'btn ikonove', href: /^[a-z]+:\/\//i.test(hodnota) ? hodnota : 'https://' + hodnota, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Otevřít', title: 'Otevřít' }, ik('open')) : null;
     return h('div', { class: 'pole' },
       h('div', { class: 'pole-label' }, label),
       h('div', { class: 'pole-radek' }, val,
         h('div', { class: 'pole-akce' }, oko, odkaz,
-          h('button', { class: 'btn ikonove', 'aria-label': 'Kopírovat ' + label, title: 'Kopírovat', onclick: () => kopiruj(hodnota, label + ' zkopírováno') }, ikona('⧉')))));
+          h('button', { class: 'btn ikonove', 'aria-label': 'Kopírovat ' + label, title: 'Kopírovat', onclick: () => kopiruj(hodnota, label + ' zkopírováno') }, ik('copy')))));
+  }
+
+  const volbyPole = (d) => ({
+    skryte: Kat.CHRANENE.has(d.kind), url: d.kind === 'url', vice: d.kind === 'secretarea' || d.kind === 'textarea',
+    mono: d.kind === 'password' || d.kind === 'secret'
+  });
+
+  function presunDialog(p) {
+    const d = dialog(h('div', { class: 'dlg-telo' },
+      h('h2', null, 'Přesunout do kategorie'),
+      h('p', { class: 'drobne' }, `„${p.title}“ – vyplněná pole, která nová kategorie nemá, zůstanou zachovaná jako vlastní pole.`),
+      h('div', { class: 'typy-mrizka' },
+        Kat.seznam().filter((k) => k.id !== p.type).map((k) => h('button', {
+          class: 'typ-volba', onclick: async () => {
+            d.close();
+            S.trezor.presun(p.id, k.id);
+            vykresli();
+            await uloz();
+            toast('Přesunuto do kategorie ' + k.nazev);
+          }
+        }, h('span', { class: 'avatar' }, ik(k.ikona)), k.nazev))),
+      h('div', { class: 'akce' }, h('button', { class: 'btn', onclick: () => d.close() }, 'Zrušit'))));
   }
 
   function detailPolozky(id) {
     const p = S.trezor.polozka(id);
     if (!p) { S.vybrana = null; return prazdnyDetail(1); }
-    const typ = TYPY[p.type];
-    const pole = typ.pole.map((d) => radekPole(d.label, p.f[d.k], {
-      skryte: CHRANENE.has(d.kind), url: d.kind === 'url', vice: d.kind === 'secretarea', mono: d.kind === 'password' || d.kind === 'secret'
-    }));
+    const def = Kat.def(p.type);
+    const pole = Kat.vsechnaPole(def).map((d) => radekPole(d.label, p.f[d.kdbx], volbyPole(d)));
     return h('article', { class: 'detail' },
       h('header', { class: 'detail-hlavicka' },
-        h('button', { class: 'btn ikonove zpet', 'aria-label': 'Zpět na seznam', onclick: () => { S.vybrana = null; vykresli(); } }, ikona('←')),
-        h('span', { class: 'avatar velky t-' + typ.barva, 'aria-hidden': 'true' }, typ.ikona),
-        h('div', { class: 'detail-nazev' }, h('h2', null, p.title), h('span', { class: 'odznak t-' + typ.barva }, typ.nazev)),
+        h('button', { class: 'btn ikonove zpet', 'aria-label': 'Zpět na seznam', onclick: () => { S.vybrana = null; vykresli(); } }, ik('back')),
+        h('span', { class: 'avatar velky', 'aria-hidden': 'true' }, ik(def.ikona, 26)),
+        h('div', { class: 'detail-nazev' }, h('h2', null, p.title), h('span', { class: 'odznak' }, def.nazev)),
         h('button', {
           class: 'btn ikonove hvezda' + (p.fav ? ' zapnuto' : ''), 'aria-label': p.fav ? 'Odebrat z oblíbených' : 'Přidat do oblíbených', title: 'Oblíbené',
           onclick: async () => { p.fav = !p.fav; S.trezor.ulozPolozku(p); vykresli(); await uloz(); }
-        }, p.fav ? '★' : '☆')),
+        }, ik('star', 22))),
       h('div', { class: 'detail-pole' },
         pole,
-        p.custom.map((c) => radekPole(c.name, c.value, { skryte: c.hidden, mono: c.hidden })),
-        radekPole('Poznámka', p.notes, { vice: true }),
+        p.custom.map((c) => radekPole(c.name, c.value, { skryte: c.hidden, mono: c.hidden, vice: c.value.includes('\n') })),
+        radekPole(p.type === 'note' ? 'Text poznámky' : 'Poznámka', p.notes, { vice: true }),
         p.tags.length ? h('div', { class: 'pole' }, h('div', { class: 'pole-label' }, 'Štítky'),
           h('div', { class: 'cipy' }, p.tags.map((t) => h('button', { class: 'cip stitek', onclick: () => { S.filtr.stitek = t; S.vybrana = null; vykresli(); } }, '#' + t)))) : null),
       h('footer', { class: 'detail-pata' },
@@ -696,64 +925,72 @@
               if (!(await potvrd('Smazat položku?', `„${p.title}“ přesunu do koše. Odtud ji jde obnovit.`, 'Přesunout do koše', true))) return;
               S.trezor.smaz(p.id); S.vybrana = null; vykresli(); await uloz(); toast('Přesunuto do koše');
             }
-          }, 'Smazat'),
-          h('button', { class: 'btn primarni', onclick: () => editor(p) }, 'Upravit'))));
+          }, ik('trash', 18), 'Smazat'),
+          h('button', { class: 'btn', onclick: () => presunDialog(p) }, ik('move', 18), 'Přesunout'),
+          h('button', { class: 'btn primarni', onclick: () => editor(p) }, ik('edit', 18), 'Upravit'))));
   }
 
   // ---------------- editor položky
   function novaPolozka(typ) {
-    if (typ) {
-      const f = {};
-      for (const d of TYPY[typ].pole) f[d.k] = d.def || '';
-      return editor({ id: null, type: typ, title: '', f, notes: '', tags: S.filtr.stitek ? [S.filtr.stitek] : [], fav: false, custom: [] });
-    }
+    const otevri = (t) => editor({ id: null, type: t, title: '', f: {}, notes: '', tags: S.filtr.stitek ? [S.filtr.stitek] : [], fav: false, custom: [] });
+    if (typ) return otevri(typ);
+    if (S.filtr.typ !== 'vse' && Kat.existuje(S.filtr.typ)) return otevri(S.filtr.typ);
     const d = dialog(h('div', { class: 'dlg-telo' },
       h('h2', null, 'Nová položka'),
       h('div', { class: 'typy-mrizka' },
-        PORADI.map((t) => h('button', { class: 'typ-volba', onclick: () => { d.close(); novaPolozka(t); } },
-          h('span', { class: 'avatar velky t-' + TYPY[t].barva }, TYPY[t].ikona), TYPY[t].nazev))),
+        Kat.seznam().map((k) => h('button', { class: 'typ-volba', onclick: () => { d.close(); otevri(k.id); } },
+          h('span', { class: 'avatar' }, ik(k.ikona)), k.nazev))),
       h('div', { class: 'akce' }, h('button', { class: 'btn', onclick: () => d.close() }, 'Zrušit'))));
-    if (S.filtr.typ !== 'vse') { d.close(); novaPolozka(S.filtr.typ); }
   }
 
+  let poleCit = 0;
   function polePrvek(d, hodnota) {
-    const id = 'f-' + d.k;
+    const id = 'f-' + (++poleCit);
+    const tajne = d.kind === 'password' || d.kind === 'secret';
     let inp;
     if (d.kind === 'select') {
-      inp = h('select', { class: 'inp', id, name: d.k },
-        d.opts.map((o) => h('option', { value: o, selected: o === hodnota }, o)));
-      if (hodnota && !d.opts.includes(hodnota)) inp.append(h('option', { value: hodnota, selected: true }, hodnota));
-    } else if (d.kind === 'secretarea') {
-      inp = h('textarea', { class: 'inp mono', id, name: d.k, rows: 4, spellcheck: 'false' }, hodnota || '');
+      const opts = d.opts || [];
+      inp = h('select', { class: 'inp', id },
+        h('option', { value: '' }, '—'),
+        opts.map((o) => h('option', { value: o, selected: o === hodnota }, o)));
+      if (hodnota && !opts.includes(hodnota)) inp.append(h('option', { value: hodnota, selected: true }, hodnota));
+    } else if (d.kind === 'secretarea' || d.kind === 'textarea') {
+      inp = h('textarea', { class: 'inp' + (d.kind === 'secretarea' ? ' mono' : ''), id, rows: 3, spellcheck: 'false' }, hodnota || '');
     } else {
       inp = h('input', {
-        class: 'inp' + (d.kind === 'password' || d.kind === 'secret' ? ' mono' : ''), id, name: d.k, value: hodnota || '',
-        type: d.kind === 'password' || d.kind === 'secret' ? 'password' : d.kind === 'url' ? 'url' : 'text',
+        class: 'inp' + (tajne ? ' mono' : ''), id, value: hodnota || '',
+        type: tajne ? 'password' : d.kind === 'url' ? 'url' : d.kind === 'email' ? 'email' : d.kind === 'date' ? 'date' : 'text',
+        inputmode: d.kind === 'number' ? 'numeric' : null,
         autocomplete: d.kind === 'password' ? 'new-password' : d.autocomplete || 'off',
-        inputmode: d.inputmode, placeholder: d.placeholder, spellcheck: 'false', required: d.req
+        spellcheck: 'false'
       });
     }
+    inp.dataset.kdbx = d.kdbx;
     const prvky = [inp];
-    if (d.kind === 'password' || d.kind === 'secret') {
-      prvky.push(h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Zobrazit', onclick: () => { inp.type = inp.type === 'password' ? 'text' : 'password'; } }, ikona('👁')));
+    if (tajne) {
+      prvky.push(h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Zobrazit ' + d.label, onclick: () => { inp.type = inp.type === 'password' ? 'text' : 'password'; } }, ik('eye')));
     }
     if (d.kind === 'password') {
       prvky.push(h('button', {
         type: 'button', class: 'btn ikonove', 'aria-label': 'Vygenerovat heslo', title: 'Vygenerovat heslo',
         onclick: async () => { const v = await vyberHeslo(); if (v) { inp.value = v; inp.type = 'text'; inp.dispatchEvent(new Event('input')); } }
-      }, ikona('🎲')));
+      }, ik('dice')));
     }
     return h('div', { class: 'f-pole' },
-      h('label', { for: id }, d.label, d.req ? h('span', { class: 'povinne' }, ' *') : null),
+      h('label', { for: id }, d.label),
       h('div', { class: 'f-radek' }, prvky),
       d.kind === 'password' ? silomer(inp) : null);
   }
 
   function editor(puvodni) {
-    const p = JSON.parse(JSON.stringify(puvodni));
-    const typ = TYPY[p.type];
-    const titul = h('input', { class: 'inp', id: 'f-title', value: p.title, required: p.type !== 'wifi', autocomplete: 'off' });
-    const polePrvky = typ.pole.map((d) => polePrvek(d, p.f[d.k]));
+    const p = kopie(puvodni);
+    const titul = h('input', { class: 'inp', id: 'f-title', value: p.title, autocomplete: 'off', placeholder: 'např. Seznam e-mail, router v obýváku' });
+    const poleBox = h('div', { class: 'pole-box' });
+    const precti = () => { poleBox.querySelectorAll('[data-kdbx]').forEach((el) => { p.f[el.dataset.kdbx] = el.value; }); };
+    const kresliPole = () => { poleBox.replaceChildren(...Kat.vsechnaPole(Kat.def(p.type)).map((d) => polePrvek(d, p.f[d.kdbx]))); };
+    kresliPole();
+    const katSel = h('select', { class: 'inp', id: 'f-kat', onchange: () => { precti(); p.type = katSel.value; kresliPole(); nadpis.textContent = (p.id ? 'Upravit položku' : 'Nová položka'); } },
+      Kat.seznam().map((k) => h('option', { value: k.id, selected: k.id === p.type }, k.nazev)));
     const stitky = h('input', { class: 'inp', id: 'f-tags', value: p.tags.join(', '), placeholder: 'např. práce, rodina', autocomplete: 'off', list: 'stitky-list' });
     const stitkyList = h('datalist', { id: 'stitky-list' }, S.trezor.stitky().map(([t]) => h('option', { value: t })));
     const pozn = h('textarea', { class: 'inp', id: 'f-notes', rows: p.type === 'note' ? 10 : 3 }, p.notes);
@@ -765,28 +1002,25 @@
       const sk = h('input', { type: 'checkbox', checked: c.hidden, onchange: () => { v.type = sk.checked ? 'password' : 'text'; } });
       const radek = h('div', { class: 'vlastni-radek' }, n, v,
         h('label', { class: 'check male', title: 'Skryté (šifrované) pole' }, sk, 'skryté'),
-        h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Odebrat pole', onclick: () => radek.remove() }, '✕'));
+        h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Odebrat pole', onclick: () => radek.remove() }, ik('close', 18)));
       radek._data = () => ({ name: n.value.trim(), value: v.value, hidden: sk.checked });
       vlastni.append(radek);
     };
     p.custom.forEach(pridejVlastni);
-    if (p.type === 'custom' && !p.custom.length) { pridejVlastni({ name: '', value: '', hidden: false }); pridejVlastni({ name: '', value: '', hidden: true }); }
     const chyba = h('p', { class: 'chyba-txt' });
+    const nadpis = h('h2', null, p.id ? 'Upravit položku' : 'Nová položka');
 
     const form = h('form', {
       class: 'dlg-telo editor', novalidate: true,
       onsubmit: async (e) => {
         e.preventDefault();
+        precti();
         p.title = titul.value.trim();
-        for (const d of typ.pole) p.f[d.k] = form.elements[d.k].value;
         p.tags = stitky.value.split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean);
         p.notes = pozn.value;
         p.fav = fav.checked;
         p.custom = Array.from(vlastni.children, (r) => r._data()).filter((c) => c.name);
-        const chybi = [];
-        if (!p.title && p.type !== 'wifi') chybi.push(typ.titulek);
-        for (const d of typ.pole) if (d.req && !String(p.f[d.k] || '').trim()) chybi.push(d.label);
-        if (chybi.length) { chyba.textContent = 'Vyplň: ' + chybi.join(', '); return; }
+        if (!p.title && !p.f.UserName && !p.f['E-mail'] && !p.f.SSID) { chyba.textContent = 'Vyplň název (k čemu údaje jsou).'; titul.focus(); return; }
         const jmena = p.custom.map((c) => c.name);
         if (new Set(jmena).size !== jmena.length) { chyba.textContent = 'Vlastní pole musí mít různé názvy.'; return; }
         const id = S.trezor.ulozPolozku(p);
@@ -798,20 +1032,21 @@
         toast('Uloženo');
       }
     },
-    h('h2', null, (p.id ? 'Upravit: ' : 'Nová položka: ') + typ.nazev),
-    h('div', { class: 'f-pole' }, h('label', { for: 'f-title' }, typ.titulek, p.type !== 'wifi' ? h('span', { class: 'povinne' }, ' *') : null), titul),
-    polePrvky,
+    nadpis,
+    h('div', { class: 'f-pole' }, h('label', { for: 'f-title' }, 'Název (k čemu to je)'), titul),
+    h('div', { class: 'f-pole' }, h('label', { for: 'f-kat' }, 'Kategorie'), katSel),
+    poleBox,
     h('div', { class: 'f-pole' }, h('label', { for: 'f-notes' }, p.type === 'note' ? 'Text poznámky' : 'Poznámka'), pozn),
+    h('div', { class: 'f-pole' }, h('div', { class: 'f-label' }, 'Další pole'), vlastni,
+      h('button', { type: 'button', class: 'btn male', onclick: () => pridejVlastni({ name: '', value: '', hidden: false }) }, ik('plus', 16), 'Přidat pole')),
     h('div', { class: 'f-pole' }, h('label', { for: 'f-tags' }, 'Štítky (oddělené čárkou)'), stitky, stitkyList),
-    h('div', { class: 'f-pole' }, h('div', { class: 'f-label' }, 'Vlastní pole'), vlastni,
-      h('button', { type: 'button', class: 'btn male', onclick: () => pridejVlastni({ name: '', value: '', hidden: false }) }, '+ Přidat pole')),
     h('label', { class: 'check' }, fav, ' Oblíbená položka'),
     chyba,
     h('div', { class: 'akce' },
       h('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, 'Zrušit'),
       h('button', { type: 'submit', class: 'btn primarni' }, 'Uložit')));
     const dlg = dialog(form, { cls: 'siroky' });
-    (p.type === 'wifi' ? form.elements.ssid : titul).focus();
+    titul.focus();
   }
 
   // ---------------- generátor
@@ -861,9 +1096,9 @@
     return h('div', { class: 'generator' },
       vystup, sila, silaTxt,
       h('div', { class: 'akce' },
-        h('button', { type: 'button', class: 'btn', onclick: generuj }, ikona('↻'), 'Znovu'),
-        h('button', { type: 'button', class: 'btn', onclick: () => kopiruj(aktualni, 'Heslo zkopírováno') }, ikona('⧉'), 'Kopírovat'),
-        onPouzij ? h('button', { type: 'button', class: 'btn primarni', onclick: () => onPouzij(aktualni) }, 'Použít') : null),
+        h('button', { type: 'button', class: 'btn', onclick: generuj }, ik('refresh', 18), 'Znovu'),
+        h('button', { type: 'button', class: 'btn', onclick: () => kopiruj(aktualni, 'Heslo zkopírováno') }, ik('copy', 18), 'Kopírovat'),
+        onPouzij ? h('button', { type: 'button', class: 'btn primarni', onclick: () => onPouzij(aktualni) }, ik('check', 18), 'Použít') : null),
       volby);
   }
 
@@ -891,7 +1126,7 @@
       h('p', { class: 'drobne' }, 'Smazané položky. Obnovíš je, nebo je smažeš natrvalo.'),
       v.length ? h('ul', { class: 'seznam' }, v.map((p) => h('li', { class: 'polozka' },
         h('div', { class: 'polozka-hlavni' },
-          h('span', { class: 'avatar t-' + TYPY[p.type].barva }, TYPY[p.type].ikona),
+          h('span', { class: 'avatar' }, ik(Kat.def(p.type).ikona)),
           h('span', { class: 'polozka-text' }, h('span', { class: 'polozka-nazev' }, p.title), h('span', { class: 'polozka-pod' }, 'Smazáno ' + datum(p.modified, true)))),
         h('button', { class: 'btn male', onclick: async () => { S.trezor.obnov(p.id); vykresli(); await uloz(); toast('Obnoveno'); } }, 'Obnovit'),
         h('button', { class: 'btn male nebezpeci', onclick: async () => {
@@ -901,10 +1136,10 @@
       v.length ? h('div', { class: 'akce' }, h('button', { class: 'btn nebezpeci', onclick: async () => {
         if (!(await potvrd('Vysypat koš?', `Natrvalo smažu ${pocetText(v.length)}.`, 'Vysypat', true))) return;
         S.trezor.vysypKos(); vykresli(); await uloz();
-      } }, 'Vysypat koš')) : null));
+      } }, ik('trash', 18), 'Vysypat koš')) : null));
   }
 
-  // ---------------- nastavení a zálohy
+  // ---------------- zálohy
   function stahni(bytes, jmeno) {
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
     const a = h('a', { href: url, download: jmeno });
@@ -935,10 +1170,20 @@
           if (!(await potvrd('Obnovit tuto verzi?', `Trezor vrátím do stavu z ${datum(z.cas, true)}. Současný stav zůstane v historii.`, 'Obnovit'))) return;
           const heslo = await zeptejHeslo('Heslo této verze', 'Zadej hlavní heslo, které platilo v té době.');
           if (heslo == null) return;
-          try { S.trezor = await Trezor.otevri(z.bytes, heslo); } catch (e) { toast('Špatné heslo', 'chyba'); return; }
+          let t;
+          try { t = await Trezor.otevri(z.bytes, heslo); } catch (e) { toast('Špatné heslo', 'chyba'); return; }
+          // obnovená verze se sloučí s Diskem jako nová změna; když se liší heslo, otisk se vypne
+          S.trezor = t;
+          S.trezor.nactiKategorie();
+          if (Bio) Bio.vypni().catch(() => {});
+          if (syncZapnuto()) await ulozSync({ verze: '__obnoveno__', spinavy: true });
           d.close(); S.vybrana = null; await uloz(); vykresli(); toast('Verze obnovena');
         } }, 'Obnovit') : null))),
       h('div', { class: 'akce' }, h('button', { class: 'btn', onclick: () => d.close() }, 'Zavřít'))), { cls: 'siroky' });
+  }
+
+  async function overHeslo(heslo) {
+    try { await Trezor.otevri(await S.trezor.uloz(), heslo); return true; } catch (e) { return false; }
   }
 
   function zmenaHesla() {
@@ -950,20 +1195,24 @@
       class: 'dlg-telo', onsubmit: async (e) => {
         e.preventDefault();
         chyba.textContent = '';
-        try { await Trezor.otevri(await S.trezor.uloz(), a.value); } catch (err) { chyba.textContent = 'Současné heslo nesouhlasí.'; return; }
+        if (!(await overHeslo(a.value))) { chyba.textContent = 'Současné heslo nesouhlasí.'; return; }
         if (b.value.length < 10) { chyba.textContent = 'Nové heslo musí mít alespoň 10 znaků.'; return; }
         if (b.value !== c.value) { chyba.textContent = 'Nová hesla se neshodují.'; return; }
-        if (backend()) await synchronizuj().catch(() => {});
+        if (syncZapnuto()) await synchronizuj().catch(() => {});
         await S.trezor.zmenHeslo(b.value);
         await uloz();
+        const bylBio = Bio && await Bio.zapnuto().catch(() => false);
+        if (bylBio) await Bio.vypni();
         d.close();
-        toast('Hlavní heslo změněno. Ulož si novou zálohu.');
+        toast('Hlavní heslo změněno.' + (bylBio ? ' Otisk prstu zapni znovu v Nastavení.' : ''));
+        vykresli();
       }
     },
     h('h2', null, 'Změnit hlavní heslo'),
     h('label', { for: 'zh-stare' }, 'Současné heslo'), a,
     h('label', { for: 'zh-nove' }, 'Nové heslo'), b, silomer(b),
     h('label', { for: 'zh-nove2' }, 'Nové heslo znovu'), c,
+    h('p', { class: 'drobne' }, 'Ostatní zařízení si nové heslo vyžádají při příští synchronizaci.'),
     chyba,
     h('div', { class: 'akce' }, h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Zrušit'), h('button', { type: 'submit', class: 'btn primarni' }, 'Změnit'))));
     a.focus();
@@ -978,11 +1227,11 @@
       h('div', { class: 'tisk-radek' }), h('div', { class: 'tisk-radek' }),
       h('h2', null, 'Kde je trezor'),
       h('ul', null,
-        h('li', null, 'Aplikace PassSAFE v Chromu (PC a Android).'),
-        h('li', null, 'Záloha: soubor PassSAFE-RRRR-MM-DD.kdbx na disku / flashce.'),
-        h('li', null, 'Později také Google Disk, složka PassSAFE.')),
+        h('li', null, 'Aplikace PassSAFE v mobilu a na PC (webová stránka z NAS).'),
+        h('li', null, 'Google Disk' + (S.sync.ucet ? ' účtu ' + S.sync.ucet : '') + ', složka PassSAFE, soubor PassSAFE.kdbx.'),
+        h('li', null, 'Ruční zálohy: soubory PassSAFE-RRRR-MM-DD.kdbx na disku / flashce.')),
       h('h2', null, 'Když aplikace nefunguje'),
-      h('p', null, 'Soubor .kdbx otevři v KeePassXC (keepassxc.org) na PC nebo KeePassDX na Androidu stejným hlavním heslem.'),
+      h('p', null, 'Soubor .kdbx stáhni z Google Disku a otevři ho v KeePassXC (keepassxc.org) na PC nebo KeePassDX na Androidu stejným hlavním heslem.'),
       h('h2', null, 'Poznámky'),
       h('div', { class: 'tisk-radek' }), h('div', { class: 'tisk-radek' }));
     document.body.append(list);
@@ -992,99 +1241,174 @@
     window.print();
   }
 
+  // ---------------- nastavení: Google Disk
+  function kartaDisk() {
+    const zap = syncZapnuto();
+    const cidInp = h('input', { class: 'inp mono', id: 'cid-nast', value: S.nastaveni.googleClientId || '', placeholder: '….apps.googleusercontent.com', spellcheck: 'false', autocomplete: 'off' });
+    const cidCast = S.cidZeSouboru ? null : h('details', { class: 'rozbal', open: !maClientId() },
+      h('summary', null, 'ID klienta Google' + (maClientId() ? ' (nastaveno)' : ' – chybí')),
+      h('p', { class: 'drobne' }, 'V Google Cloud (projekt PassSAFE) vytvoř ID klienta OAuth typu Webová aplikace. Povolený původ JavaScriptu: ',
+        h('code', null, location.origin), ', URI přesměrování: ', h('code', null, Disk.redirectUri()), '.'),
+      h('div', { class: 'f-radek' }, cidInp, h('button', { class: 'btn', onclick: async () => {
+        const v = cidInp.value.trim();
+        if (v && !/\.apps\.googleusercontent\.com$/.test(v)) { toast('ID klienta končí na .apps.googleusercontent.com', 'chyba'); return; }
+        S.nastaveni.googleClientId = v; CFG.googleClientId = v;
+        await U.ulozNastaveni(S.nastaveni); toast('Uloženo'); vykresli();
+      } }, 'Uložit')));
+    return h('section', { class: 'karta' }, h('h2', null, ik('google', 18), ' Google Disk'),
+      h('p', { class: 'drobne' }, 'Zašifrovaný trezor se ukládá na tvůj Google Disk do složky PassSAFE a každá změna se hned synchronizuje mezi mobilem a PC. Aplikace vidí jen soubory, které sama vytvořila.'),
+      zap ? h('div', { class: 'nast-radek' }, h('span', null, 'Účet'), h('b', null, S.sync.ucet || '—')) : null,
+      h('div', { class: 'drobne', id: 'disk-stav' }, popisSync()),
+      h('div', { class: 'akce vlevo' },
+        zap ? h('button', { class: 'btn primarni', onclick: klikSync }, ik('sync', 18), 'Synchronizovat teď')
+          : h('button', { class: 'btn primarni', onclick: pripojDisk }, ik('google', 18), 'Připojit Google Disk'),
+        zap ? h('button', { class: 'btn', onclick: pripojDisk }, ik('user', 18), 'Změnit účet') : null,
+        zap ? h('button', { class: 'btn nebezpeci', onclick: odpojDisk }, 'Odpojit') : null),
+      cidCast);
+  }
 
-  function vychoziUrlNas() { return location.origin + '/dav/PassSAFE/PassSAFE.kdbx'; }
+  // ---------------- nastavení: kategorie
+  function kartaKategorie() {
+    const seznam = Kat.seznam();
+    const uloz2 = async (novy) => { S.trezor.ulozKategorie(novy); vykresli(); await uloz(); };
+    const posun = (i, o) => { const n = kopie(seznam); const [x] = n.splice(i, 1); n.splice(i + o, 0, x); uloz2(n); };
+    return h('section', { class: 'karta' }, h('h2', null, 'Kategorie'),
+      h('p', { class: 'drobne' }, 'Každá položka má vždy název, uživatelské jméno, e-mail, heslo a poznámku. Kategorie k nim přidává svá pole. Smazat jde jen prázdnou kategorii.'),
+      h('ul', { class: 'kat-seznam' }, seznam.map((k, i) => {
+        const n = S.trezor.pocetVKategorii(k.id, false);
+        return h('li', null,
+          h('span', { class: 'avatar' }, ik(k.ikona)),
+          h('span', { class: 'kat-text' }, h('b', null, k.nazev),
+            h('span', { class: 'drobne' }, pocetText(n) + ' · ' + (k.pole.length ? 'polí navíc: ' + k.pole.length : 'jen základní pole'))),
+          h('button', { class: 'btn ikonove', 'aria-label': 'Posunout nahoru', title: 'Nahoru', disabled: i === 0, onclick: () => posun(i, -1) }, ik('up')),
+          h('button', { class: 'btn ikonove', 'aria-label': 'Posunout dolů', title: 'Dolů', disabled: i === seznam.length - 1, onclick: () => posun(i, 1) }, ik('down')),
+          h('button', { class: 'btn ikonove', 'aria-label': 'Upravit ' + k.nazev, title: 'Upravit', onclick: () => editorKategorie(k) }, ik('edit')),
+          h('button', {
+            class: 'btn ikonove', 'aria-label': 'Smazat ' + k.nazev, disabled: n > 0 || seznam.length < 2,
+            title: n > 0 ? 'Kategorie není prázdná – nejdřív z ní položky přesuň nebo smaž' : 'Smazat',
+            onclick: async () => {
+              if (!(await potvrd('Smazat kategorii?', `Kategorie „${k.nazev}“ je prázdná, smažu ji.`, 'Smazat', true))) return;
+              try { S.trezor.smazKategorii(k.id); } catch (e) { toast('Kategorie není prázdná', 'chyba'); return; }
+              if (S.filtr.typ === k.id) S.filtr.typ = 'vse';
+              vykresli(); await uloz(); toast('Kategorie smazána');
+            }
+          }, ik('trash')));
+      })),
+      h('div', { class: 'akce vlevo' },
+        h('button', { class: 'btn', onclick: () => editorKategorie(null) }, ik('plus', 18), 'Nová kategorie')));
+  }
 
-  function formularNas(udaje, sHlavnim) {
-    const url = h('input', { class: 'inp', id: 'nas-url', type: 'url', value: (udaje && udaje.url) || vychoziUrlNas(), spellcheck: 'false' });
-    const uz = h('input', { class: 'inp', id: 'nas-uz', value: (udaje && udaje.uzivatel) || '', autocomplete: 'username', spellcheck: 'false' });
-    const he = h('input', { class: 'inp', id: 'nas-he', type: 'password', value: (udaje && udaje.heslo) || '', autocomplete: 'off' });
-    const hl = sHlavnim ? h('input', { class: 'inp', id: 'nas-hlavni', type: 'password', autocomplete: 'current-password' }) : null;
-    return {
-      prvky: [
-        h('label', { for: 'nas-url' }, 'Adresa souboru na NAS (WebDAV)'), url,
-        h('label', { for: 'nas-uz' }, 'Uživatel NAS'), uz,
-        h('label', { for: 'nas-he' }, 'Heslo uživatele NAS'), he,
-        sHlavnim ? h('label', { for: 'nas-hlavni' }, 'Hlavní heslo trezoru') : null, hl],
-      hodnoty: () => ({ url: url.value.trim(), uzivatel: uz.value.trim(), heslo: he.value, hlavni: hl ? hl.value : null })
+  function editorKategorie(puv) {
+    const k = puv ? kopie(puv) : { id: null, nazev: '', ikona: 'folder', pole: [] };
+    const nazev = h('input', { class: 'inp', id: 'k-nazev', value: k.nazev, autocomplete: 'off', placeholder: 'např. Banky' });
+    const ikony = h('div', { class: 'ikony-mrizka', role: 'radiogroup', 'aria-label': 'Ikona' });
+    const kresliIkony = () => ikony.replaceChildren(...window.PS_Ikony.PRO_KATEGORIE.map((i) => h('button', {
+      type: 'button', class: 'ikona-volba' + (k.ikona === i ? ' aktivni' : ''), role: 'radio', 'aria-checked': String(k.ikona === i), 'aria-label': 'Ikona ' + i,
+      onclick: () => { k.ikona = i; kresliIkony(); }
+    }, ik(i, 22))));
+    kresliIkony();
+    const poleBox = h('div', { class: 'pole-defs' });
+    const radky = [];
+    const kresliPole = () => {
+      poleBox.replaceChildren(...radky.map((r, i) => {
+        r.nahoru.disabled = i === 0; r.dolu.disabled = i === radky.length - 1;
+        return r.el;
+      }));
+      if (!radky.length) poleBox.append(h('p', { class: 'drobne' }, 'Žádná pole navíc – jen základní pole.'));
     };
-  }
-
-  function chybaNas(e) {
-    return { NEDOSTUPNE: 'NAS není dostupný. Je zapnutý Tailscale?', PRIHLASENI: 'NAS odmítl jméno nebo heslo.', SPATNE_HESLO: 'Špatné hlavní heslo.', NENI_KDBX: 'Soubor na NAS není trezor KeePass.' }[e.message] || e.message;
-  }
-
-  function otevriZNas() {
-    const f = formularNas(null, true);
-    const chyba = h('p', { class: 'chyba-txt' });
-    const btn = h('button', { type: 'submit', class: 'btn primarni' }, 'Otevřít');
-    const d = dialog(h('form', {
-      class: 'dlg-telo', onsubmit: async (e) => {
-        e.preventDefault();
-        const v = f.hodnoty();
-        chyba.textContent = ''; btn.disabled = true; btn.textContent = 'Stahuji…';
-        try {
-          const b = window.PS_WebDav.vytvor(v);
-          const z = await b.stahni();
-          if (!z) throw new Error('Na této adrese zatím žádný trezor není. Vytvoř nový trezor a v Nastavení zapni synchronizaci.');
-          const t = await Trezor.otevri(z.bytes, v.hlavni);
-          const puv = t.syncUdaje();
-          const nove = { url: v.url, uzivatel: v.uzivatel, heslo: v.heslo };
-          const zmena = JSON.stringify(puv) !== JSON.stringify(nove);
-          if (zmena) t.nastavSyncUdaje(nove);
-          S.trezor = t;
-          await uloz(true);
-          await U.ulozSyncStav({ verze: z.verze, spinavy: zmena, cas: Date.now() });
-          d.close();
-          toast('Trezor stažen z NAS');
-          spustTrezor();
-        } catch (err) {
-          chyba.textContent = chybaNas(err);
-          btn.disabled = false; btn.textContent = 'Otevřít';
-        }
-      }
-    }, h('h2', null, 'Otevřít trezor z NAS'),
-    h('p', { class: 'drobne' }, 'Stáhne zašifrovaný trezor z NAS a zapne synchronizaci v tomto zařízení.'),
-    f.prvky, chyba,
-    h('div', { class: 'akce' }, h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Zrušit'), btn)), { cls: 'siroky' });
-  }
-
-  function kartaSync() {
-    const u = S.trezor.syncUdaje();
-    const f = formularNas(u, false);
-    const stavEl = h('div', { class: 'drobne' }, u ? (S.syncStav ? S.syncStav.text : 'Zapnuto') : 'Vypnuto – trezor je jen v tomto zařízení.');
-    U.syncStav().then((st) => { if (u && st.cas) stavEl.textContent = (S.syncStav ? S.syncStav.text + ' · ' : '') + 'poslední synchronizace ' + datum(st.cas, true) + (st.spinavy ? ' · změny čekají na odeslání' : ''); });
+    const pridej = (d) => {
+      const r = { kdbx: d.kdbx || null };
+      const label = h('input', { class: 'inp', value: d.label || '', placeholder: 'Název pole', 'aria-label': 'Název pole' });
+      const druh = h('select', { class: 'inp', 'aria-label': 'Druh pole', onchange: () => { moz.hidden = druh.value !== 'select'; } },
+        Kat.DRUHY.map(([v, t]) => h('option', { value: v, selected: (d.kind || 'text') === v }, t)));
+      const moz = h('input', { class: 'inp moznosti', value: (d.opts || []).join(', '), placeholder: 'Možnosti oddělené čárkou', 'aria-label': 'Možnosti výběru', hidden: (d.kind || 'text') !== 'select' });
+      r.nahoru = h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Nahoru', onclick: () => { const i = radky.indexOf(r); radky.splice(i, 1); radky.splice(i - 1, 0, r); kresliPole(); } }, ik('up', 18));
+      r.dolu = h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Dolů', onclick: () => { const i = radky.indexOf(r); radky.splice(i, 1); radky.splice(i + 1, 0, r); kresliPole(); } }, ik('down', 18));
+      r.el = h('div', { class: 'pole-def' }, label, druh,
+        h('div', { class: 'pole-def-akce' }, r.nahoru, r.dolu,
+          h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Odebrat pole', onclick: () => { radky.splice(radky.indexOf(r), 1); kresliPole(); } }, ik('close', 18))),
+        moz);
+      r.data = () => ({ kdbx: r.kdbx, label: label.value.trim(), kind: druh.value, opts: druh.value === 'select' ? moz.value.split(',').map((x) => x.trim()).filter(Boolean) : undefined });
+      radky.push(r);
+    };
+    k.pole.forEach(pridej);
+    kresliPole();
     const chyba = h('p', { class: 'chyba-txt' });
     const form = h('form', {
-      onsubmit: async (e) => {
+      class: 'dlg-telo', novalidate: true, onsubmit: async (e) => {
         e.preventDefault();
-        const v = f.hodnoty();
         chyba.textContent = '';
-        if (!/^(https:\/\/|http:\/\/localhost[:/])/.test(v.url)) { chyba.textContent = 'Adresa musí začínat https://'; return; }
-        try { await window.PS_WebDav.vytvor(v).stav(); } catch (err) { chyba.textContent = chybaNas(err); return; }
-        S.trezor.nastavSyncUdaje({ url: v.url, uzivatel: v.uzivatel, heslo: v.heslo });
-        if (!u) await U.ulozSyncStav({ spinavy: true });
-        await uloz();
-        await synchronizuj({ rucne: true });
+        const jmeno = nazev.value.trim();
+        if (!jmeno) { chyba.textContent = 'Vyplň název kategorie.'; return; }
+        if (Kat.seznam().some((x) => x.id !== k.id && norm(x.nazev) === norm(jmeno))) { chyba.textContent = 'Kategorie s tímto názvem už existuje.'; return; }
+        const defs = radky.map((r) => r.data()).filter((d) => d.label);
+        const labely = defs.map((d) => norm(d.label));
+        if (new Set(labely).size !== labely.length) { chyba.textContent = 'Pole musí mít různé názvy.'; return; }
+        const obsazene = new Set(defs.filter((d) => d.kdbx).map((d) => d.kdbx));
+        for (const d of defs) {
+          if (!d.kdbx) { d.kdbx = Kat.klicPole(d.label, obsazene); obsazene.add(d.kdbx); }
+          if (d.kind === 'select' && !d.opts.length) { chyba.textContent = `Pole „${d.label}“ potřebuje možnosti výběru.`; return; }
+          if (!d.opts) delete d.opts;
+        }
+        const nova = { id: k.id || Kat.noveId(jmeno), nazev: jmeno, ikona: k.ikona, pole: defs };
+        const seznam = kopie(Kat.seznam());
+        const i = seznam.findIndex((x) => x.id === nova.id);
+        if (i >= 0) seznam[i] = nova; else seznam.push(nova);
+        S.trezor.ulozKategorie(seznam);
+        dlg.close();
         vykresli();
+        await uloz();
+        toast(puv ? 'Kategorie upravena' : 'Kategorie přidána');
       }
-    }, f.prvky, chyba,
-    h('div', { class: 'akce vlevo' },
-      h('button', { type: 'submit', class: 'btn primarni' }, u ? 'Uložit a synchronizovat' : 'Zapnout synchronizaci'),
-      u ? h('button', { type: 'button', class: 'btn', onclick: () => synchronizuj({ rucne: true }).then(vykresli) }, 'Synchronizovat teď') : null,
-      u ? h('button', { type: 'button', class: 'btn nebezpeci', onclick: async () => {
-        if (!(await potvrd('Vypnout synchronizaci?', 'Trezor zůstane v tomto zařízení i na NAS, jen se přestanou synchronizovat.', 'Vypnout'))) return;
-        S.trezor.nastavSyncUdaje(null); await U.ulozSyncStav({}); await uloz(true); S.syncStav = null; vykresli();
-      } }, 'Vypnout') : null));
-    return h('section', { class: 'karta' }, h('h2', null, 'Synchronizace přes NAS'),
-      h('p', { class: 'drobne' }, 'Zašifrovaný trezor se ukládá na NAS (WebDAV) a odtud ho Cloud Sync zrcadlí na Google Disk. Údaje k NAS jsou uložené šifrovaně uvnitř trezoru.'),
-      stavEl, form);
+    },
+    h('h2', null, puv ? 'Upravit kategorii' : 'Nová kategorie'),
+    h('div', { class: 'f-pole' }, h('label', { for: 'k-nazev' }, 'Název'), nazev),
+    h('div', { class: 'f-pole' }, h('div', { class: 'f-label' }, 'Ikona'), ikony),
+    h('div', { class: 'zaklad-pole' }, 'Základní pole (vždy): Název, Uživatelské jméno, E-mail, Heslo, Poznámka'),
+    h('div', { class: 'f-pole' }, h('div', { class: 'f-label' }, 'Pole navíc'), poleBox,
+      h('button', { type: 'button', class: 'btn male', onclick: () => { pridej({ kind: 'text' }); kresliPole(); radky[radky.length - 1].el.querySelector('input').focus(); } }, ik('plus', 16), 'Přidat pole')),
+    puv ? h('p', { class: 'drobne' }, 'Odebrané pole se z položek nesmaže – údaje v něm zůstanou jako vlastní pole.') : null,
+    chyba,
+    h('div', { class: 'akce' },
+      h('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, 'Zrušit'),
+      h('button', { type: 'submit', class: 'btn primarni' }, 'Uložit')));
+    const dlg = dialog(form, { cls: 'siroky' });
+    nazev.focus();
+  }
+
+  // ---------------- nastavení: otisk prstu
+  function radekOtisk() {
+    const el = h('div', { class: 'nast-radek' }, h('span', null, 'Odemykat otiskem prstu'), h('span', { class: 'drobne' }, 'Zjišťuji…'));
+    if (!Bio) return null;
+    (async () => {
+      const umi = await Bio.podporovano();
+      const zap = await Bio.zapnuto().catch(() => false);
+      if (!umi && !zap) { el.lastChild.textContent = 'Toto zařízení ho nepodporuje'; return; }
+      el.lastChild.replaceWith(prepinac(zap, async (stav, prv) => {
+        if (!stav) { await Bio.vypni(); toast('Otisk prstu vypnutý'); return; }
+        prv.checked = false;
+        const heslo = await zeptejHeslo('Zapnout otisk prstu', 'Zadej hlavní heslo. Uložím ho jen v tomto zařízení, zašifrované klíčem, který uvolní jen tvůj otisk.');
+        if (heslo == null) return;
+        if (!(await overHeslo(heslo))) { toast('Špatné hlavní heslo', 'chyba'); return; }
+        const ok = await volba('Přilož prst', 'Po klepnutí tě telefon požádá o otisk prstu (nebo zámek obrazovky).', [['ano', 'Pokračovat', 'primarni'], [null, 'Zrušit']]);
+        if (ok !== 'ano') return;
+        try {
+          await venku(() => Bio.zapni(heslo, 'PassSAFE'));
+          prv.checked = true;
+          toast('Otisk prstu zapnutý');
+        } catch (e) {
+          toast(e.message === 'PRF_NEPODPOROVANO' ? 'Tento telefon nebo prohlížeč neumí bezpečně odemykat otiskem (chybí podpora PRF).'
+            : e.name === 'NotAllowedError' ? 'Ověření bylo zrušeno.' : 'Otisk se nepodařilo zapnout: ' + (e.message || e.name), 'chyba');
+        }
+      }, 'Odemykat otiskem prstu'));
+    })();
+    return el;
   }
 
   function sekceNastaveni() {
     const n = S.nastaveni;
-    const zmen = async (k, v) => { n[k] = v; await U.ulozNastaveni(n); if (k === 'motiv') pouzijMotiv(); if (k === 'zamekMin') restartZamku(); };
-    const volba = (k, moznosti, label) => h('label', { class: 'nast-radek' }, h('span', null, label),
+    const zmen = async (k, v) => { n[k] = v; if (k === 'motiv' || k === 'schema' || k === 'pozadi') pouzijMotiv(); if (k === 'zamekMin') restartZamku(); await U.ulozNastaveni(n); };
+    const vyber = (k, moznosti, label) => h('label', { class: 'nast-radek' }, h('span', null, label),
       h('select', { class: 'inp male', onchange: (e) => zmen(k, isNaN(+e.target.value) ? e.target.value : +e.target.value) },
         moznosti.map(([v, t]) => h('option', { value: v, selected: n[k] === v }, t))));
 
@@ -1092,7 +1416,7 @@
     const souborAkce = h('div', { class: 'akce vlevo' });
     const kresliSoubor = async () => {
       souborAkce.replaceChildren();
-      if (!U.umiSoubor()) { souborStav.textContent = 'Tento prohlížeč neumí zapisovat do souboru (na Androidu použij Export).'; return; }
+      if (!U.umiSoubor()) { souborStav.textContent = 'Tento prohlížeč neumí zapisovat do souboru (použij Stáhnout zálohu).'; return; }
       const hnd = await U.soubor();
       const st = await U.opravneniSouboru(false);
       if (!hnd) {
@@ -1111,38 +1435,56 @@
 
     const importInp = h('input', { type: 'file', accept: '.kdbx', hidden: true, onchange: () => importuj(importInp.files[0], false) });
 
+    const schemata = h('div', { class: 'schemata', role: 'radiogroup', 'aria-label': 'Barevné schéma' },
+      SCHEMATA.map(([id, t, barva]) => h('button', {
+        class: 'schema' + ((n.schema || 'grafit') === id ? ' aktivni' : ''), role: 'radio', 'aria-checked': String((n.schema || 'grafit') === id),
+        onclick: async () => { await zmen('schema', id); vykresli(); }
+      }, h('span', { class: 'schema-barva', style: 'background:' + barva }), t)));
+    const rezim = h('div', { class: 'segment tri', role: 'radiogroup', 'aria-label': 'Světlý nebo tmavý režim' },
+      [['auto', 'Podle zařízení'], ['light', 'Světlý'], ['dark', 'Tmavý']].map(([v, t]) => h('button', {
+        role: 'radio', 'aria-checked': String(n.motiv === v), class: n.motiv === v ? 'aktivni' : '',
+        onclick: async () => { await zmen('motiv', v); vykresli(); }
+      }, t)));
+
     return h('div', { class: 'obsah jeden-sloupec' },
       h('section', { class: 'karta' }, h('h1', null, 'Nastavení'),
-        h('h2', null, 'Vzhled a zabezpečení'),
-        volba('motiv', [['auto', 'Podle systému'], ['light', 'Světlý'], ['dark', 'Tmavý']], 'Barevný režim'),
-        volba('zamekMin', [[1, '1 minuta'], [5, '5 minut'], [15, '15 minut'], [30, '30 minut'], [0, 'Nikdy']], 'Zamknout po nečinnosti'),
-        h('label', { class: 'nast-radek' }, h('span', null, 'Zamknout při skrytí aplikace'),
-          h('input', { type: 'checkbox', checked: n.zamekPriSkryti, onchange: (e) => zmen('zamekPriSkryti', e.target.checked) })),
-        volba('schrankaS', [[15, '15 s'], [30, '30 s'], [60, '60 s'], [0, 'Nemazat']], 'Smazat schránku po'),
-        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zmenaHesla }, 'Změnit hlavní heslo'))),
+        h('h2', null, 'Vzhled'),
+        h('div', { class: 'f-label' }, 'Barevné schéma'), schemata,
+        h('div', { class: 'f-label' }, 'Režim'), rezim,
+        h('div', { class: 'nast-radek' }, h('span', null, 'Obrázky na pozadí'), prepinac(n.pozadi !== false, (v) => zmen('pozadi', v), 'Obrázky na pozadí'))),
 
-      kartaSync(),
+      h('section', { class: 'karta' }, h('h2', null, 'Zabezpečení'),
+        radekOtisk(),
+        vyber('zamekMin', [[1, '1 minuta'], [5, '5 minut'], [15, '15 minut'], [30, '30 minut'], [0, 'Nikdy']], 'Zamknout po nečinnosti'),
+        h('div', { class: 'nast-radek' }, h('span', null, 'Zamknout při skrytí aplikace'), prepinac(n.zamekPriSkryti, (v) => zmen('zamekPriSkryti', v), 'Zamknout při skrytí aplikace')),
+        vyber('schrankaS', [[15, '15 s'], [30, '30 s'], [60, '60 s'], [0, 'Nemazat']], 'Smazat schránku po'),
+        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zmenaHesla }, ik('key', 18), 'Změnit hlavní heslo'))),
+
+      kartaDisk(),
+      kartaKategorie(),
 
       h('section', { class: 'karta' }, h('h2', null, 'Zálohy'),
         h('p', { class: 'drobne' }, 'Všechny zálohy jsou zašifrované hlavním heslem a otevřou se i v KeePassu.'),
         h('h3', null, 'Soubor na PC (automaticky)'), souborStav, souborAkce,
         h('h3', null, 'Ruční záloha a obnova'),
         h('div', { class: 'akce vlevo' },
-          h('button', { class: 'btn primarni', onclick: exportuj }, 'Stáhnout zálohu .kdbx'),
-          h('button', { class: 'btn', onclick: historieVerzi }, 'Historie verzí'),
-          h('button', { class: 'btn', onclick: () => importInp.click() }, 'Otevřít soubor .kdbx…'), importInp),
+          h('button', { class: 'btn', onclick: exportuj }, ik('download', 18), 'Stáhnout zálohu .kdbx'),
+          h('button', { class: 'btn', onclick: historieVerzi }, ik('history', 18), 'Historie verzí'),
+          h('button', { class: 'btn', onclick: () => importInp.click() }, ik('upload', 18), 'Otevřít soubor .kdbx…'), importInp),
         h('h3', null, 'Záchranný list'),
         h('p', { class: 'drobne' }, 'Vytiskni list, rukou na něj napiš hlavní heslo a ulož ho doma.'),
-        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zachrannyList }, 'Vytisknout záchranný list'))),
+        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zachrannyList }, ik('print', 18), 'Vytisknout záchranný list'))),
 
       h('section', { class: 'karta' }, h('h2', null, 'Tento trezor'),
-        h('p', { class: 'drobne' }, `Formát KDBX ${S.trezor.db.header.versionMajor}.${S.trezor.db.header.versionMinor} · ${pocetText(S.trezor.polozky(false).length)} · PassSAFE ${VERZE}`),
+        h('p', { class: 'drobne' }, `Formát KDBX ${S.trezor.db.header.versionMajor}.${S.trezor.db.header.versionMinor} · ${pocetText(S.trezor.polozky(false).length)} · PassSAFE ${VERZE} · `,
+          h('a', { href: 'soukromi.html', target: '_blank', rel: 'noopener' }, 'Zásady ochrany soukromí')),
         h('div', { class: 'akce vlevo' },
           h('button', { class: 'btn nebezpeci', onclick: async () => {
-            const heslo = await zeptejHeslo('Smazat trezor z tohoto zařízení', 'Smaže trezor, historii i propojení souboru z tohoto prohlížeče. Zálohy na disku zůstanou. Pro potvrzení zadej hlavní heslo.');
+            const heslo = await zeptejHeslo('Smazat trezor z tohoto zařízení', 'Smaže trezor, historii, propojení s Google Diskem a otisk z tohoto zařízení. Trezor na Google Disku a zálohy zůstanou. Pro potvrzení zadej hlavní heslo.');
             if (heslo == null) return;
-            try { await Trezor.otevri(await S.trezor.uloz(), heslo); } catch (e) { toast('Špatné heslo', 'chyba'); return; }
-            await U.smazVse(); S.trezor = null; obrazovkaUvod(); toast('Trezor smazán z tohoto zařízení');
+            if (!(await overHeslo(heslo))) { toast('Špatné heslo', 'chyba'); return; }
+            await S.ukladani;
+            await U.smazVse(); S.trezor = null; S.sync = {}; S.syncStav = null; obrazovkaUvod(); toast('Trezor smazán z tohoto zařízení');
           } }, 'Smazat trezor z tohoto zařízení'))));
   }
 
@@ -1157,6 +1499,9 @@
   // ------------------------------------------------------------ start
   async function start() {
     S.nastaveni = await U.nastaveni();
+    if (!CFG.googleClientId && S.nastaveni.googleClientId) CFG.googleClientId = S.nastaveni.googleClientId;
+    S.sync = await U.syncStav();
+    if (S.sync.url || (S.sync.verze && !S.sync.zapnuto)) { S.sync = {}; await U.ulozSyncStav({}); } // staré údaje z verze 1.1
     pouzijMotiv();
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));

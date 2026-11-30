@@ -1,9 +1,10 @@
 /* PassSAFE – service worker: aplikace funguje offline. Data trezoru tu nejsou, jen soubory aplikace. */
-const VERZE = 'passsafe-1.1.0';
+const VERZE = 'passsafe-2.0.0';
 const SOUBORY = [
-  './', 'index.html', 'css/app.css', 'manifest.webmanifest',
+  './', 'index.html', 'oauth.html', 'soukromi.html', 'css/app.css', 'manifest.webmanifest',
   'lib/kdbxweb.min.js', 'lib/argon2.umd.min.js',
-  'js/slova-cs.js', 'js/typy.js', 'js/trezor.js', 'js/uloziste.js', 'js/webdav.js', 'js/generator.js', 'js/app.js',
+  'js/config.js', 'js/slova-cs.js', 'js/ikony.js', 'js/typy.js', 'js/trezor.js', 'js/uloziste.js', 'js/disk.js', 'js/bio.js',
+  'js/generator.js', 'js/app.js', 'js/oauth.js', 'img/pozadi.jpg', 'img/topsecret.svg',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png'
 ];
 self.addEventListener('install', (e) => {
@@ -14,7 +15,7 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/dav/')) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // nejdřív síť (aby se aktualizace projevily), při výpadku cache
   e.respondWith(
     fetch(e.request).then((r) => {
