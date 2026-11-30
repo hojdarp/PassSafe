@@ -927,7 +927,7 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   function navDolni() {
-    return h('div', { class: 'nav-dolni' }, tlZpet(),
+    return h('div', { class: 'nav-dolni' }, S.sekce === 'prehled' ? null : tlZpet(),
       h('button', { class: 'btn nav-nahoru', title: 'Nahoru', 'aria-label': 'Nahoru', onclick: (e) => nahoru(e.currentTarget) }, ik('up', 18), h('span', null, 'Nahoru')));
   }
 
@@ -974,7 +974,7 @@
       if (sl) sl.insertBefore(navDolni(), fab);
       const det = obsah.querySelector('.sloupec-detail'); if (det) det.append(navDolni());
     } else {
-      obsah.prepend(h('div', { class: 'nav-horni' }, tlZpet()));
+      if (S.sekce !== 'prehled') obsah.prepend(h('div', { class: 'nav-horni' }, tlZpet()));
       obsah.append(navDolni());
     }
 
@@ -1751,6 +1751,7 @@
       const umi = await Bio.podporovano();
       const zap = await Bio.zapnuto().catch(() => false);
       if (!umi && !zap) { el.lastChild.textContent = 'Toto zařízení ho nepodporuje'; return; }
+      if (zap && (await Bio.rezim().catch(() => null)) === 'zarizeni') el.after(h('p', { class: 'drobne' }, 'Otisk běží v záložním režimu (telefon neumí PRF): heslo je zašifrované klíčem uloženým jen v tomto prohlížeči.'));
       el.lastChild.replaceWith(prepinac(zap, async (stav, prv) => {
         if (!stav) { await Bio.vypni(); toast('Otisk prstu vypnutý'); return; }
         prv.checked = false;
@@ -1765,8 +1766,19 @@
           prv.checked = true;
           toast('Otisk prstu zapnutý');
         } catch (e) {
-          toast(e.message === 'PRF_NEPODPOROVANO' ? 'Tento telefon nebo prohlížeč neumí bezpečně odemykat otiskem (chybí podpora PRF).'
-            : e.name === 'NotAllowedError' ? 'Ověření bylo zrušeno.' : 'Otisk se nepodařilo zapnout: ' + (e.message || e.name), 'chyba');
+          if (e.message === 'PRF_NEPODPOROVANO') {
+            const z = await volba('Telefon neumí nejbezpečnější režim',
+              'Tento telefon nebo prohlížeč neumí odvodit šifrovací klíč přímo z otisku (chybí podpora PRF). Můžu zapnout záložní režim: hlavní heslo zašifruji klíčem, který zůstane jen v tomto prohlížeči a nejde z něj vyexportovat, a aplikace ho použije až po ověření otiskem. Je to pohodlné, ale méně bezpečné: kdo by ovládl tento telefon i prohlížeč (např. škodlivý program nebo odemčený rootnutý telefon), mohl by se k heslu dostat i bez otisku. Na ztraceném zamčeném telefonu data v bezpečí zůstávají.',
+              [['ano', 'Zapnout záložní režim', 'primarni'], [null, 'Nechat vypnuté']]);
+            if (z !== 'ano') { toast('Otisk zůstal vypnutý'); return; }
+            const vyzva2 = cekejNaOtisk();
+            try {
+              await venku(() => Bio.zapni(heslo, 'PassSAFE', true)).finally(vyzva2);
+              prv.checked = true; toast('Otisk prstu zapnutý (záložní režim)'); vykresli();
+            } catch (e2) { toast(e2.name === 'NotAllowedError' ? 'Ověření bylo zrušeno.' : 'Otisk se nepodařilo zapnout: ' + (e2.message || e2.name), 'chyba'); }
+            return;
+          }
+          toast(e.name === 'NotAllowedError' ? 'Ověření bylo zrušeno.' : 'Otisk se nepodařilo zapnout: ' + (e.message || e.name), 'chyba');
         }
       }, 'Odemykat otiskem prstu'));
     })();
