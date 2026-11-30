@@ -854,11 +854,19 @@
       h('div', { class: 'bocni-logo' }, ik('shield', 26), h('span', null, 'PassSAFE'), prepinacTematu('vlevo')),
       NAV.map((n) => h('button', { class: 'nav-pol' + (S.sekce === n.id ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik), n.txt)),
       h('div', { class: 'bocni-nadpis' }, 'Kategorie'),
+      h('button', {
+        class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.typ === 'vse' && !S.filtr.fav ? ' aktivni' : ''),
+        onclick: () => { S.sekce = 'trezor'; S.filtr.typ = 'vse'; S.filtr.fav = false; S.vybrana = null; vykresli(); }
+      }, ik('lock', 18), 'Vše', h('span', { class: 'pocet' }, polozky.length || '')),
+      h('button', {
+        class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.fav ? ' aktivni' : ''),
+        onclick: () => { S.sekce = 'trezor'; S.filtr.typ = 'vse'; S.filtr.fav = true; S.vybrana = null; vykresli(); }
+      }, ik('star', 18), 'Oblíbené', h('span', { class: 'pocet' }, polozky.filter((p) => p.fav).length || '')),
       Kat.seznam().map((k) => {
         const pocet = polozky.filter((p) => p.type === k.id).length;
         return h('button', {
-          class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.typ === k.id ? ' aktivni' : ''),
-          onclick: () => { S.sekce = 'trezor'; S.filtr.typ = k.id; S.vybrana = null; vykresli(); }
+          class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.typ === k.id && !S.filtr.fav ? ' aktivni' : ''),
+          onclick: () => { S.sekce = 'trezor'; S.filtr.typ = k.id; S.filtr.fav = false; S.vybrana = null; vykresli(); }
         }, ik(k.ikona, 18), k.nazev, h('span', { class: 'pocet' }, pocet || ''));
       }),
       h('button', { class: 'nav-pol male' + (S.sekce === 'kos' ? ' aktivni' : ''), onclick: () => jdi('kos') }, ik('trash', 18), 'Koš'),
@@ -910,7 +918,7 @@
       type: 'search', class: 'inp hledat', id: 'hledat', placeholder: 'Hledat…', value: S.filtr.q, 'aria-label': 'Hledat',
       oninput: (e) => { S.filtr.q = e.target.value; prekresliSeznam(polozky); }
     });
-    const cipy = h('div', { class: 'cipy', role: 'toolbar', 'aria-label': 'Filtr kategorie' },
+    const cipy = h('div', { class: 'cipy mobil-jen', role: 'toolbar', 'aria-label': 'Filtr kategorie' },
       h('button', { class: 'cip' + (S.filtr.typ === 'vse' && !S.filtr.fav ? ' aktivni' : ''), onclick: () => { S.filtr.typ = 'vse'; S.filtr.fav = false; vykresli(); } }, 'Vše'),
       h('button', { class: 'cip' + (S.filtr.fav ? ' aktivni' : ''), onclick: () => { S.filtr.fav = !S.filtr.fav; vykresli(); } }, ik('star', 14), 'Oblíbené'),
       Kat.seznam().map((k) => h('button', { class: 'cip' + (S.filtr.typ === k.id ? ' aktivni' : ''), onclick: () => { S.filtr.typ = S.filtr.typ === k.id ? 'vse' : k.id; vykresli(); } }, ik(k.ikona, 14), k.nazev))

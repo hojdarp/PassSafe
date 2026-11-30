@@ -26,6 +26,9 @@
   ];
 
   // druhy polí, které se v KDBX ukládají jako chráněné (šifrované i v paměti)
+  // otisky (FNV-1a) kategorií tak, jak je uložily starší verze s původními výchozími názvy a poli
+  const STARE_VYCHOZI = new Set(['1udc6h6', '1evwaga', '1fuix3x', '1bnx6h5', '1id5r2a', '1p7d0l4', '12zbltn', '1lya4eo', '8u95c2', 'rrt00m', '1yerygp']);
+  function otisk(t) { let x = 0x811c9dc5; for (const c of t) { x ^= c.codePointAt(0); x = Math.imul(x, 16777619) >>> 0; } return x.toString(36); }
   const CHRANENE = new Set(['password', 'secret', 'secretarea']);
 
   const KODY = { kdbx: 'Záložní kódy', label: 'Záložní kódy', kind: 'secretarea' };
@@ -147,7 +150,17 @@
   const Kat = {
     ZAKLAD, DRUHY, CHRANENE, STANDARD, ZAKLAD_KLICE, over, uprav,
     vychozi: () => kopie(VYCHOZI),
-    nastav(s) { seznam = Array.isArray(s) && s.length ? kopie(s) : kopie(VYCHOZI); },
+    // Vrací true, když převedl nezměněné kategorie ze starších výchozích (2.0–2.0.4) na současné.
+    nastav(s) {
+      seznam = Array.isArray(s) && s.length ? kopie(s) : kopie(VYCHOZI);
+      let zmena = false;
+      seznam = seznam.map((k) => {
+        const nova = VYCHOZI.find((v) => v.id === k.id);
+        if (nova && STARE_VYCHOZI.has(otisk(JSON.stringify(k)))) { zmena = true; return kopie(nova); }
+        return k;
+      });
+      return zmena;
+    },
     seznam: () => seznam,
     existuje: (id) => seznam.some((k) => k.id === id),
     // definice kategorie; neznámá kategorie se chová jako „Vlastní“

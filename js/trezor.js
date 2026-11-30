@@ -80,7 +80,8 @@
     // kategorie: seznam definic v trezoru, nebo výchozí
     nactiKategorie() {
       const d = this.data(META_KAT);
-      Kat.nastav(d && d.seznam);
+      // nezměněné kategorie ze starších verzí převeď na nové výchozí (uloží se s další změnou)
+      if (Kat.nastav(d && d.seznam)) this.nastavData(META_KAT, Object.assign({}, d, { seznam: Kat.seznam() }));
       // staré údaje synchronizace přes NAS (verze 1.1) už nejsou potřeba
       if (this.data('PassSAFE.sync')) this.nastavData('PassSAFE.sync', null);
       return Kat.seznam();
