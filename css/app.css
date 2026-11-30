@@ -41,8 +41,9 @@
 /* obrázek na pozadí (přihlášení: fotka 55 %, seznam: kresba TOP SECRET 30 %, jinde fotka 15 %) */
 #pozadi { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: center / cover no-repeat; opacity: 0; transition: opacity .3s; }
 #pozadi[data-mod="prihlaseni"] { background-image: var(--foto, url(../img/pozadi.jpg)); opacity: calc(.55 * var(--pozadi-sila)); }
-#pozadi[data-mod="seznam"] { background-image: url(../img/topsecret.svg); background-size: cover; opacity: calc(.12 * var(--pozadi-sila) + .07 * (1 - var(--pozadi-sila))); }
-@media (min-width: 900px) { #pozadi[data-mod="seznam"] { background-size: auto 100%; background-position: center; } }
+#pozadi[data-mod="seznam"] { background-image: var(--foto, url(../img/pozadi.jpg)); opacity: calc(.12 * var(--pozadi-sila)); }
+:root[data-efekty="zive"] #pozadi[data-mod="seznam"] { opacity: calc(.18 * var(--pozadi-sila)); }
+
 #pozadi[data-mod="jine"] { background-image: var(--foto, url(../img/pozadi.jpg)); opacity: calc(.15 * var(--pozadi-sila)); }
 :root[data-efekty="zive"] #pozadi[data-mod="jine"] { opacity: calc(.28 * var(--pozadi-sila)); }
 

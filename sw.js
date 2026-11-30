@@ -1,10 +1,10 @@
 /* PassSAFE – service worker: aplikace funguje offline. Data trezoru tu nejsou, jen soubory aplikace. */
-const VERZE = 'passsafe-2.3.0';
+const VERZE = 'passsafe-2.4.0';
 const SOUBORY = [
   './', 'index.html', 'oauth.html', 'soukromi.html', 'css/app.css', 'manifest.webmanifest',
   'lib/kdbxweb.min.js', 'lib/argon2.umd.min.js',
   'js/config.js', 'js/slova-cs.js', 'js/ikony.js', 'js/typy.js', 'js/trezor.js', 'js/uloziste.js', 'js/disk.js', 'js/bio.js',
-  'js/generator.js', 'js/importcsv.js', 'js/app.js', 'js/oauth.js', 'img/pozadi.jpg', 'img/pozadi-serverovna.jpg', 'img/nahled-puvodni.jpg', 'img/nahled-serverovna.jpg', 'img/topsecret.svg',
+  'js/generator.js', 'js/importcsv.js', 'js/app.js', 'js/oauth.js', 'img/pozadi.jpg', 'img/topsecret.svg',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png'
 ];
 self.addEventListener('install', (e) => {

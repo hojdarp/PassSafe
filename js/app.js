@@ -183,7 +183,19 @@
   }
 
   // Pozadí: vestavěná nebo vlastní (uložené jen v tomto zařízení jako data URL)
-  const POZADI = [['puvodni', 'Kód', 'img/pozadi.jpg', 'img/nahled-puvodni.jpg'], ['serverovna', 'Serverovna', 'img/pozadi-serverovna.jpg', 'img/nahled-serverovna.jpg']];
+  const POZADI = [['puvodni', 'Kód', 'img/pozadi.jpg', 'img/pozadi/kod-n.jpg'],
+    ['serverovna', 'Serverovna', 'img/pozadi/serverovna.jpg', 'img/pozadi/serverovna-n.jpg'],
+    ['obvody', 'Obvody', 'img/pozadi/obvody.jpg', 'img/pozadi/obvody-n.jpg'],
+    ['hexy', 'Hexagony', 'img/pozadi/hexy.jpg', 'img/pozadi/hexy-n.jpg'],
+    ['matrix', 'Matrix', 'img/pozadi/matrix.jpg', 'img/pozadi/matrix-n.jpg'],
+    ['konstelace', 'Konstelace', 'img/pozadi/konstelace.jpg', 'img/pozadi/konstelace-n.jpg'],
+    ['vlny', 'Vlny', 'img/pozadi/vlny.jpg', 'img/pozadi/vlny-n.jpg'],
+    ['horizont', 'Horizont', 'img/pozadi/horizont.jpg', 'img/pozadi/horizont-n.jpg'],
+    ['topografie', 'Topografie', 'img/pozadi/topografie.jpg', 'img/pozadi/topografie-n.jpg'],
+    ['tunel', 'Datový tunel', 'img/pozadi/tunel.jpg', 'img/pozadi/tunel-n.jpg'],
+    ['bokeh', 'Bokeh', 'img/pozadi/bokeh.jpg', 'img/pozadi/bokeh-n.jpg'],
+    ['krystal', 'Krystal', 'img/pozadi/krystal.jpg', 'img/pozadi/krystal-n.jpg'],
+    ['topsecret', 'Top secret', 'img/topsecret.svg', 'img/topsecret.svg']];
   function urlPozadi() {
     const v = (S.nastaveni && S.nastaveni.pozadiVolba) || 'puvodni';
     if (v === 'vlastni' && S.vlastniPozadi) return S.vlastniPozadi;
