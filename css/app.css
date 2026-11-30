@@ -358,3 +358,14 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .vyzva-otisk { position: fixed; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 2147483647; width: min(440px, calc(100% - 32px)); display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow); }
 .vyzva-otisk .ik { grid-row: span 2; color: var(--accent); }
 .vyzva-otisk span { color: var(--text-2); font-size: 13px; }
+
+/* přepínač tématu AUTO / SVĚTLÉ / TMAVÉ */
+.tema-obal { position: relative; display: inline-flex; margin-left: auto; }
+.tema-tl { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 999px; border: 2px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; transition: background-color .15s, color .15s; }
+.tema-tl:hover, .tema-tl:focus-visible { background: var(--accent); color: var(--accent-text); }
+.tema-odznak { position: absolute; right: -5px; bottom: -5px; font-size: 9px; font-weight: 700; line-height: 1; padding: 3px 4px; border-radius: 999px; background: var(--accent); color: var(--accent-text); }
+.tema-tip { position: fixed; top: 0; left: 0; width: max-content; max-width: min(260px, 80vw); background: var(--text); color: var(--bg); font-size: 13px; font-weight: 400; line-height: 1.35; padding: 9px 12px; border-radius: 10px; box-shadow: var(--shadow); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity .15s, transform .15s; z-index: 50; text-align: left; }
+.tema-tip::before { content: ""; position: absolute; left: 18px; top: -6px; border: 6px solid transparent; border-top: 0; border-bottom-color: var(--text); }
+.tema-tip small { display: block; opacity: .75; font-size: 12px; margin-top: 3px; }
+@media (hover: hover) { .tema-obal:hover > .tema-tip, .tema-tl:focus-visible + .tema-tip { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tema-tl, .tema-tip { transition: none; } }

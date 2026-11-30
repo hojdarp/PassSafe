@@ -155,6 +155,32 @@
     return stare ? stare[r === 'd' ? 0 : 1] : 'grafit';
   }
 
+  // Přepínač tématu AUTO → SVĚTLÉ → TMAVÉ (jedno kulaté tlačítko s nápovědou, jako na webu ProfiZ).
+  const REZIM_NAZEV = { auto: 'AUTO', light: 'SVĚTLÉ', dark: 'TMAVÉ' };
+  const REZIM_TIP = { auto: 'barevné téma nastavené automaticky podle tvého zařízení', light: 'barevné téma nastaveno na SVĚTLÉ', dark: 'barevné téma nastaveno na TMAVÉ' };
+  const REZIM_PORADI = ['auto', 'light', 'dark'];
+  function prepinacTematu(cls) {
+    const m = (S.nastaveni && S.nastaveni.motiv) || 'auto';
+    const dalsi = REZIM_PORADI[(REZIM_PORADI.indexOf(m) + 1) % 3];
+    // nápověda má position: fixed, aby ji neořízl boční panel s posuvníkem
+    const umisti = (e) => {
+      const tip = e.currentTarget.querySelector('.tema-tip'), r = e.currentTarget.getBoundingClientRect();
+      tip.style.top = (r.bottom + 10) + 'px';
+      tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - 24, innerWidth - 268)) + 'px';
+    };
+    return h('div', { class: 'tema-obal ' + (cls || ''), onmouseenter: umisti, onfocusin: umisti },
+      h('button', {
+        class: 'tema-tl', 'aria-label': 'Barevné téma: ' + REZIM_NAZEV[m] + '. Kliknutím přepneš na ' + REZIM_NAZEV[dalsi],
+        onclick: async () => {
+          S.nastaveni.motiv = dalsi; pouzijMotiv(); await U.ulozNastaveni(S.nastaveni);
+          vykresli();
+          if (!matchMedia('(hover: hover)').matches) toast(REZIM_NAZEV[dalsi] + ' – ' + REZIM_TIP[dalsi]);
+        }
+      }, ik('tema_' + m, 20), m === 'auto' ? h('span', { class: 'tema-odznak', 'aria-hidden': 'true' }, 'A') : null),
+      h('div', { class: 'tema-tip', role: 'tooltip' }, h('b', null, REZIM_NAZEV[m]), ' – ' + REZIM_TIP[m],
+        h('small', null, 'Kliknutím přepneš na ' + REZIM_NAZEV[dalsi])));
+  }
+
   let pozadiMod = '';
   function pozadi(mod) {
     if (mod !== undefined) pozadiMod = mod;
@@ -757,7 +783,7 @@
     if (!S.trezor) return;
     const polozky = S.trezor.polozky(false);
     const bocni = h('nav', { class: 'bocni', 'aria-label': 'Hlavní navigace' },
-      h('div', { class: 'bocni-logo' }, ik('shield', 26), h('span', null, 'PassSAFE')),
+      h('div', { class: 'bocni-logo' }, ik('shield', 26), h('span', null, 'PassSAFE'), prepinacTematu('vlevo')),
       NAV.map((n) => h('button', { class: 'nav-pol' + (S.sekce === n.id ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik), n.txt)),
       h('div', { class: 'bocni-nadpis' }, 'Kategorie'),
       Kat.seznam().map((k) => {
@@ -837,6 +863,7 @@
         h('div', { class: 'hlavicka-radek' }, hledani,
           h('button', { class: 'btn primarni pc-jen', 'aria-label': 'Přidat položku', onclick: () => novaPolozka() }, ik('plus', 18), 'Nová'),
           syncTlacitko('mobil-jen ikonove'),
+          prepinacTematu('mobil-jen'),
           h('button', { class: 'btn ikonove mobil-jen', 'aria-label': 'Zamknout', title: 'Zamknout', onclick: () => zamkni() }, ik('lock'))),
         cipy, stitkyEl,
         h('div', { class: 'radek-info' }, h('span', { id: 'pocet-vysledku' }, pocetText(vysledky.length)), razeni)),
