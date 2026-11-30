@@ -278,6 +278,7 @@
       zamekTermin = Date.now() + m * 60000;
       zamekTimer = setTimeout(() => zamkni('Trezor se zamkl po nečinnosti'), m * 60000);
     }
+    prodluzRelaci();
   }
   ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => window.addEventListener(ev, restartZamku, { passive: true }));
   document.addEventListener('visibilitychange', () => {
@@ -301,6 +302,7 @@
     }
     clearTimeout(syncTimer);
     clearTimeout(zamekTimer);
+    vymazRelaci();
     S.trezor = null;
     S.vybrana = null;
     S.filtr = { typ: 'vse', stitek: null, fav: false, q: '', problem: null };
@@ -707,10 +709,47 @@
     h1.focus();
   }
 
+  // ---- relace přes obnovení stránky: heslo zašifrované klíčem, který nejde vyexportovat (IndexedDB),
+  // šifrovaný text jen v sessionStorage této karty (zavřením karty zmizí) a s vypršením = konec nečinnosti
+  const RELACE = 'ps-relace';
+  async function ulozRelaci(heslo) {
+    try {
+      if (S.nastaveni.pamatovatObnoveni === false) return vymazRelaci();
+      const k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(heslo)));
+      await U.nastavHodnotu('relaceKlic', k);
+      const b = (u) => btoa(String.fromCharCode(...u));
+      sessionStorage.setItem(RELACE, JSON.stringify({ iv: b(iv), ct: b(ct), do: 0 }));
+      prodluzRelaci();
+    } catch (e) { /* bez relace to funguje jako dřív */ }
+  }
+  function prodluzRelaci() {
+    try {
+      const r = JSON.parse(sessionStorage.getItem(RELACE) || 'null'); if (!r) return;
+      r.do = zamekTermin || 0; sessionStorage.setItem(RELACE, JSON.stringify(r));
+    } catch (e) {}
+  }
+  function vymazRelaci() {
+    try { sessionStorage.removeItem(RELACE); } catch (e) {}
+    U.nastavHodnotu('relaceKlic', null).catch(() => {});
+  }
+  async function obnovRelaci() {
+    try {
+      const r = JSON.parse(sessionStorage.getItem(RELACE) || 'null');
+      if (!r || S.nastaveni.pamatovatObnoveni === false) return null;
+      if (r.do && Date.now() >= r.do) { vymazRelaci(); return null; }
+      const k = await U.hodnota('relaceKlic'); if (!k) return null;
+      const z = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+      return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: z(r.iv) }, k, z(r.ct)));
+    } catch (e) { vymazRelaci(); return null; }
+  }
+
   async function otevrenoHeslem(z, heslo) {
     S.trezor = await Trezor.otevri(z.bytes, heslo);
     S.ulozeno = z.cas;
     spustTrezor();
+    ulozRelaci(heslo);
   }
 
   async function obrazovkaZamceno(zprava) {
@@ -937,7 +976,7 @@
     const polozky = S.trezor.polozky(false);
     const bocni = h('nav', { class: 'bocni', 'aria-label': 'Hlavní navigace' },
       h('div', { class: 'bocni-logo' }, h('button', { class: 'logo-tl', title: 'Přehled', onclick: () => jdi('prehled') }, ik('shield', 26), h('span', null, 'PassSAFE')), prepinacTematu('vlevo')),
-      NAV.map((n) => h('button', { class: 'nav-pol' + (S.sekce === n.id ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik), n.txt)),
+      NAV.filter((n) => n.id !== 'trezor').map((n) => h('button', { class: 'nav-pol' + (S.sekce === n.id ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik), n.txt)),
       h('div', { class: 'bocni-nadpis' }, 'Kategorie'),
       h('button', {
         class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.typ === 'vse' && !S.filtr.fav ? ' aktivni' : ''),
@@ -1549,6 +1588,7 @@
         if (syncZapnuto()) await synchronizuj().catch(() => {});
         await S.trezor.zmenHeslo(b.value);
         await uloz();
+        ulozRelaci(b.value);
         const bylBio = Bio && await Bio.zapnuto().catch(() => false);
         if (bylBio) await Bio.vypni();
         d.close();
@@ -1868,6 +1908,8 @@
         vyber('zamekMin', [[1, '1 minuta'], [5, '5 minut'], [15, '15 minut'], [30, '30 minut'], [0, 'Nikdy']], 'Zamknout po nečinnosti'),
         h('div', { class: 'nast-radek' }, h('span', null, 'Zamknout hned při přepnutí do jiného okna'), prepinac(!!n.zamykatHned, (v) => zmen('zamykatHned', v), 'Zamknout hned při přepnutí do jiného okna')),
         h('p', { class: 'drobne' }, 'Vypnuto: trezor se zamkne až po nastavené době nečinnosti, i když mezitím přepneš do jiného okna nebo aplikace. Heslo nebo otisk se pak chce jen při spuštění a po nečinnosti.'),
+        h('div', { class: 'nast-radek' }, h('span', null, 'Zůstat odemčený po obnovení stránky'), prepinac(n.pamatovatObnoveni !== false, async (v) => { await zmen('pamatovatObnoveni', v); if (!v) vymazRelaci(); else if (S.trezor) toast('Platí od příštího odemčení'); }, 'Zůstat odemčený po obnovení stránky')),
+        h('p', { class: 'drobne' }, 'Po obnovení stránky (F5) zůstane trezor odemčený až do konce nastavené doby nečinnosti. Platí jen v této kartě prohlížeče; po jejím zavření, zamknutí nebo vypršení doby se heslo chce znovu.'),
         h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zmenaHesla }, ik('key', 18), 'Změnit hlavní heslo'))),
       h('section', { class: 'karta' }, h('h2', null, 'Schránka'),
         h('div', { class: 'nast-radek' }, h('span', null, 'Kopírování hesel do schránky'), prepinac(smiKopirovatHesla(), async (v, el) => {
@@ -1960,6 +2002,9 @@
       navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
     }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    const z = await U.nactiTrezor();
+    const heslo = z && await obnovRelaci();
+    if (heslo) { try { await otevrenoHeslem(z, heslo); return; } catch (e) { vymazRelaci(); } }
     await obrazovkaZamceno();
   }
   start().catch((e) => {
