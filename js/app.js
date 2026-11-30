@@ -24,7 +24,7 @@
     nastaveni: null,
     sync: {},                   // { zapnuto, fileId, ucet, verze, spinavy, cas } – jen v tomto zařízení
     syncStav: null,
-    sekce: 'trezor',            // trezor | generator | nastaveni | kos
+    sekce: 'prehled',           // prehled | trezor | generator | nastaveni | kos
     filtr: { typ: 'vse', stitek: null, fav: false, q: '', problem: null },
     razeni: 'nazev',
     vybrana: null,
@@ -257,7 +257,8 @@
     clearTimeout(zamekTimer);
     S.trezor = null;
     S.vybrana = null;
-    S.filtr = { typ: 'vse', stitek: null, fav: false, q: '' };
+    S.filtr = { typ: 'vse', stitek: null, fav: false, q: '', problem: null };
+    S.sekce = 'prehled';
     document.querySelectorAll('dialog').forEach((d) => d.remove());
     await obrazovkaZamceno(zprava);
   }
@@ -967,7 +968,9 @@
       ? (S.sync.cas ? 'Synchronizováno ' + datum(S.sync.cas, true) : 'Synchronizace zapnutá') + (S.sync.ucet ? ' · ' + S.sync.ucet : '')
       : 'Synchronizace vypnutá';
 
+    const bannerDisk = bannerSync(polozky.length);
     return h('div', { class: 'obsah prehled' },
+      bannerDisk ? h('div', { class: 'prehled-banner' }, bannerDisk) : null,
       h('section', { class: 'karta prehled-hlava' },
         h('div', null, h('h1', null, 'Přehled'), h('p', { class: 'drobne' }, pocetText(polozky.length) + ' v trezoru')),
         h('div', { class: 'akce vlevo' },
@@ -1042,7 +1045,7 @@
         S.filtr.problem ? h('div', { class: 'filtr-problem' }, ik('alert', 16), PROBLEM_TXT[S.filtr.problem],
           h('button', { class: 'btn male', onclick: () => { S.filtr.problem = null; vykresli(); } }, 'Zrušit filtr')) : null,
         h('div', { class: 'radek-info' }, h('span', { id: 'pocet-vysledku' }, pocetText(vysledky.length)), razeni)),
-      upozorneni(polozky.length),
+      bannerSync(polozky.length),
       seznam,
       h('button', { class: 'fab', 'aria-label': 'Přidat položku', onclick: () => novaPolozka() }, ik('plus', 28)));
 
@@ -1079,7 +1082,7 @@
     }
   }
 
-  function upozorneni(pocet) {
+  function bannerSync(pocet) {
     if (!syncZapnuto()) {
       return h('div', { class: 'banner' },
         h('span', null, 'Trezor je zatím jen v tomto zařízení.'),
