@@ -1913,6 +1913,7 @@
       ['zalohy', 'Zálohy a import', 'download', 'Soubor na PC, stažení zálohy, historie verzí, záchranný list, import z CSV', ''],
       ['trezor', 'O trezoru', 'lock', 'Informace o trezoru, soukromí, smazání z tohoto zařízení', 'PassSAFE ' + VERZE]
     ];
+    const KRATKE = { sync: 'Sync', zalohy: 'Zálohy' };
     const akt = OBLASTI.find((o) => o[0] === S.nastSekce);
     if (!akt) {
       return h('div', { class: 'obsah jeden-sloupec' },
@@ -1928,7 +1929,7 @@
       h('div', { class: 'nast-zalozky', role: 'tablist', 'aria-label': 'Oblasti nastavení' }, OBLASTI.map(([id, t, ikona]) => h('button', {
         class: 'nast-zalozka' + (id === akt[0] ? ' aktivni' : ''), role: 'tab', 'aria-selected': String(id === akt[0]),
         onclick: () => { S.nastSekce = id; vykresli(); }
-      }, ik(ikona, 16), t))),
+      }, ik(ikona, 18), h('span', null, KRATKE[id] || t)))),
       h('h1', { class: 'nast-titulek' }, akt[1]),
       SEKCE[akt[0]]());
   }
