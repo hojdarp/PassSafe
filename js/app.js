@@ -265,17 +265,27 @@
   }
 
   // ------------------------------------------------------------ automatický zámek
-  let zamekTimer = null;
+  // Zamyká se jen po nastavené nečinnosti. Přepnutí do jiného okna nebo aplikace časovač nezastaví ani nezkrátí
+  // (pokud si uživatel nezapne „Zamknout hned při přepnutí“). Termín se hlídá i po návratu, protože v pozadí
+  // prohlížeč časovače brzdí.
+  let zamekTimer = null, zamekTermin = 0;
   function restartZamku() {
     clearTimeout(zamekTimer);
+    zamekTermin = 0;
     if (!S.trezor) return;
     const m = S.nastaveni.zamekMin;
-    if (m > 0) zamekTimer = setTimeout(() => zamkni('Trezor se zamkl po nečinnosti'), m * 60000);
+    if (m > 0) {
+      zamekTermin = Date.now() + m * 60000;
+      zamekTimer = setTimeout(() => zamkni('Trezor se zamkl po nečinnosti'), m * 60000);
+    }
   }
   ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => window.addEventListener(ev, restartZamku, { passive: true }));
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && S.trezor && S.nastaveni.zamekPriSkryti && !S.venku) {
-      S.ukladani.finally(() => { if (document.hidden && !S.venku) zamkni(); });
+    if (!S.trezor || S.venku) return;
+    if (document.hidden) {
+      if (S.nastaveni.zamykatHned) S.ukladani.finally(() => { if (document.hidden && !S.venku) zamkni(); });
+    } else if (zamekTermin && Date.now() >= zamekTermin) {
+      zamkni('Trezor se zamkl po nečinnosti');
     }
   });
   // během přihlášení Google nebo přiložení prstu se aplikace na chvíli skryje – to není důvod zamykat
@@ -1803,7 +1813,8 @@
       h('section', { class: 'karta' }, h('h2', null, 'Zabezpečení'),
         radekOtisk(),
         vyber('zamekMin', [[1, '1 minuta'], [5, '5 minut'], [15, '15 minut'], [30, '30 minut'], [0, 'Nikdy']], 'Zamknout po nečinnosti'),
-        h('div', { class: 'nast-radek' }, h('span', null, 'Zamknout při skrytí aplikace'), prepinac(n.zamekPriSkryti, (v) => zmen('zamekPriSkryti', v), 'Zamknout při skrytí aplikace')),
+        h('div', { class: 'nast-radek' }, h('span', null, 'Zamknout hned při přepnutí do jiného okna'), prepinac(!!n.zamykatHned, (v) => zmen('zamykatHned', v), 'Zamknout hned při přepnutí do jiného okna')),
+        h('p', { class: 'drobne' }, 'Vypnuto: trezor se zamkne až po nastavené době nečinnosti, i když mezitím přepneš do jiného okna nebo aplikace. Heslo nebo otisk se pak chce jen při spuštění a po nečinnosti.'),
         h('div', { class: 'nast-radek' }, h('span', null, 'Kopírování hesel do schránky'), prepinac(smiKopirovatHesla(), async (v, el) => {
           if (v && !(await doporuceniSchranky())) { el.checked = false; return; }
           await zmen('kopirovatHesla', v);
