@@ -303,7 +303,7 @@
     clearTimeout(syncTimer);
     clearTimeout(zamekTimer);
     vymazRelaci();
-    S.uniky = null;
+    S.uniky = null; S.vyber = null;
     S.trezor = null;
     S.vybrana = null;
     S.filtr = { typ: 'vse', stitek: null, fav: false, q: '', problem: null };
@@ -934,6 +934,7 @@
 
   function jdi(sekce) {
     S.sekce = sekce;
+    S.vyber = null;
     if (sekce === 'nastaveni') S.nastSekce = null;
     S.vybrana = null;
     vykresli();
@@ -1025,7 +1026,7 @@
       NAV.map((n) => h('button', { class: 'spodni-pol' + (S.sekce === n.id || (n.id === 'trezor' && S.sekce === 'kos') ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik, 22), h('span', null, n.txt))));
 
     pozadi(S.sekce === 'trezor' ? 'seznam' : 'jine');
-    app.replaceChildren(h('div', { class: 'rozlozeni sekce-' + S.sekce + (S.vybrana ? ' s-detailem' : '') }, bocni, obsah, spodni));
+    app.replaceChildren(h('div', { class: 'rozlozeni sekce-' + S.sekce + (S.vybrana ? ' s-detailem' : '') + (S.klid ? ' klid' : '') }, bocni, obsah, spodni));
     if (S.ulozeno) nastavStav('ok');
   }
 
@@ -1208,7 +1209,9 @@
         cipy, stitkyEl,
         S.filtr.problem ? h('div', { class: 'filtr-problem' }, ik('alert', 16), PROBLEM_TXT[S.filtr.problem],
           h('button', { class: 'btn male', onclick: () => { S.filtr.problem = null; vykresli(); } }, 'Zrušit filtr')) : null,
-        h('div', { class: 'radek-info' }, h('span', { id: 'pocet-vysledku' }, pocetText(vysledky.length)), razeni)),
+        h('div', { class: 'radek-info' }, h('span', { id: 'pocet-vysledku' }, pocetText(vysledky.length)),
+          h('button', { class: 'btn male vybrat-tl' + (S.vyber ? ' aktivni' : ''), onclick: () => { S.vyber = S.vyber ? null : new Set(); S.vybrana = null; vykresli(); } }, ik('check', 16), S.vyber ? 'Zrušit výběr' : 'Vybrat'), razeni),
+        hromadnaLista(vysledky)),
       bannerSync(polozky.length),
       seznam,
       h('button', { class: 'fab', 'aria-label': 'Přidat položku', onclick: () => novaPolozka() }, ik('plus', 28)));
@@ -1236,14 +1239,34 @@
     for (const p of vysledky) {
       const def = Kat.def(p.type);
       const heslo = p.f.Password;
-      ul.append(h('li', { class: 'polozka' + (S.vybrana === p.id ? ' vybrana' : '') },
-        h('button', { class: 'polozka-hlavni', onclick: () => { S.vybrana = p.id; vykresli(); } },
+      const vyb = S.vyber && S.vyber.has(p.id);
+      ul.append(h('li', { class: 'polozka' + (S.vybrana === p.id && !S.vyber ? ' vybrana' : '') + (vyb ? ' oznacena' : '') },
+        S.vyber ? h('input', { type: 'checkbox', class: 'vyber-box', checked: vyb, 'aria-label': 'Vybrat ' + p.title, onchange: () => { prepniVyber(p.id); } }) : null,
+        h('button', { class: 'polozka-hlavni', onclick: () => { if (S.vyber) { prepniVyber(p.id); return; } S.vybrana = p.id; vykresli(); } },
           h('span', { class: 'avatar', 'aria-hidden': 'true' }, ik(def.ikona)),
           h('span', { class: 'polozka-text' },
             h('span', { class: 'polozka-nazev' }, p.fav ? ik('star', 14, 'hvezdicka') : null, p.title || 'Bez názvu'),
             h('span', { class: 'polozka-pod' }, podtitul(p) || def.nazev))),
-        heslo && smiKopirovatHesla() ? h('button', { class: 'btn ikonove kopir', title: 'Kopírovat heslo', 'aria-label': 'Kopírovat heslo ' + p.title, onclick: () => kopiruj(heslo, 'Heslo zkopírováno') }, ik('copy')) : null));
+        heslo && smiKopirovatHesla() && !S.vyber ? h('button', { class: 'btn ikonove kopir', title: 'Kopírovat heslo', 'aria-label': 'Kopírovat heslo ' + p.title, onclick: () => kopiruj(heslo, 'Heslo zkopírováno') }, ik('copy')) : null));
     }
+  }
+
+  // ---- hromadné úpravy
+  function prepniVyber(id) { if (S.vyber.has(id)) S.vyber.delete(id); else S.vyber.add(id); S.klid = true; vykresli(); S.klid = false; }
+  function hromadnaLista(vysledky) {
+    if (!S.vyber) return null;
+    const ids = [...S.vyber].filter((id) => S.trezor.polozka(id));
+    const n = ids.length;
+    return h('div', { class: 'hromadna-lista', role: 'toolbar', 'aria-label': 'Hromadné úpravy' },
+      h('span', { class: 'hl-pocet' }, n ? 'Vybráno ' + n : 'Klepni na položky'),
+      h('button', { class: 'btn male', onclick: () => { const vse = vysledky.every((p) => S.vyber.has(p.id)); vysledky.forEach((p) => vse ? S.vyber.delete(p.id) : S.vyber.add(p.id)); vykresli(); } }, vysledky.length && vysledky.every((p) => S.vyber.has(p.id)) ? 'Nic' : 'Vše'),
+      h('button', { class: 'btn male', disabled: !n, onclick: () => presunDialog(null, ids) }, ik('move', 16), 'Přesunout'),
+      h('button', { class: 'btn male', disabled: !n, onclick: async () => { const fav = !ids.every((id) => S.trezor.polozka(id).fav); ids.forEach((id) => { const x = S.trezor.polozka(id); x.fav = fav; S.trezor.ulozPolozku(x); }); vykresli(); await uloz(); toast(fav ? 'Přidáno do oblíbených' : 'Odebráno z oblíbených'); } }, ik('star', 16), 'Oblíbené'),
+      h('button', { class: 'btn male nebezpeci', disabled: !n, onclick: async () => {
+        if (!(await potvrd('Přesunout do koše?', `${pocetText(n)} přesunu do koše. Odtud je jde obnovit.`, 'Přesunout do koše', true))) return;
+        ids.forEach((id) => S.trezor.smaz(id)); S.vyber = new Set(); vykresli(); await uloz(); toast(pocetText(n) + ' v koši');
+      } }, ik('trash', 16), 'Do koše'),
+      h('button', { class: 'btn male primarni', onclick: () => { S.vyber = null; vykresli(); } }, 'Hotovo'));
   }
 
   function bannerSync(pocet) {
@@ -1335,18 +1358,19 @@
     mono: d.kind === 'password' || d.kind === 'secret'
   });
 
-  function presunDialog(p) {
+  function presunDialog(p, ids) {
+    ids = ids || [p.id];
     const d = dialog(h('div', { class: 'dlg-telo' },
       h('h2', null, 'Přesunout do kategorie'),
-      h('p', { class: 'drobne' }, `„${p.title}“ – vyplněná pole, která nová kategorie nemá, zůstanou zachovaná jako vlastní pole.`),
+      h('p', { class: 'drobne' }, (p ? `„${p.title}“` : pocetText(ids.length)) + ' – vyplněná pole, která nová kategorie nemá, zůstanou zachovaná jako vlastní pole.'),
       h('div', { class: 'typy-mrizka' },
-        Kat.seznam().filter((k) => k.id !== p.type).map((k) => h('button', {
+        Kat.seznam().filter((k) => !p || k.id !== p.type).map((k) => h('button', {
           class: 'typ-volba', onclick: async () => {
             d.close();
-            S.trezor.presun(p.id, k.id);
+            ids.forEach((id) => S.trezor.presun(id, k.id));
             vykresli();
             await uloz();
-            toast('Přesunuto do kategorie ' + k.nazev);
+            toast((ids.length > 1 ? pocetText(ids.length) + ' přesunuto' : 'Přesunuto') + ' do kategorie ' + k.nazev);
           }
         }, h('span', { class: 'avatar' }, ik(k.ikona)), k.nazev))),
       h('div', { class: 'akce' }, h('button', { class: 'btn', onclick: () => d.close() }, 'Zrušit'))));

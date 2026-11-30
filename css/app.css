@@ -533,3 +533,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .totp-kruh { --p: 100; width: 30px; height: 30px; border-radius: 50%; display: grid; place-content: center; font-size: 11px; color: var(--text-2);
   background: radial-gradient(closest-side, var(--panel) 72%, transparent 74%), conic-gradient(var(--accent) calc(var(--p) * 1%), var(--line) 0); }
 .totp-kruh.konci { background: radial-gradient(closest-side, var(--panel) 72%, transparent 74%), conic-gradient(var(--danger) calc(var(--p) * 1%), var(--line) 0); color: var(--danger); }
+.radek-info .vybrat-tl { margin-left: auto; }
+.radek-info .vybrat-tl.aktivni { border-color: var(--accent); }
+.hromadna-lista { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 8px; margin-top: 8px; border: 1px solid var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+.hromadna-lista .hl-pocet { width: 100%; text-align: center; font-weight: 600; font-size: 13px; }
+.polozka .vyber-box { width: 22px; height: 22px; margin: 0 0 0 10px; flex: none; accent-color: var(--accent); cursor: pointer; }
+.polozka.oznacena { background: var(--accent-soft); }
+.klid .polozka, .klid .karta { animation: none !important; }
