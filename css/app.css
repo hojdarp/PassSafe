@@ -379,3 +379,41 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .map-radek { display: grid; grid-template-columns: 1fr minmax(150px, 210px); gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); }
 .map-sloupec { display: flex; flex-direction: column; min-width: 0; }
 .map-vzor { color: var(--text-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* přehled (hlavní obrazovka) */
+.logo-tl { display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.logo-tl:hover span { color: var(--accent); }
+.prehled { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-content: start; max-width: 1100px; padding: 16px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+.prehled .karta { margin: 0; }
+.prehled .karta h2 { margin-top: 0; }
+.prehled-hlava, .prehled-bezpecnost { grid-column: 1 / -1; }
+.prehled-hlava { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.prehled-hlava h1 { margin: 0; }
+.skore-radek { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.skore { --c: var(--ok); width: 84px; height: 84px; border-radius: 50%; flex: none; display: grid; place-content: center; text-align: center;
+  background: radial-gradient(closest-side, var(--panel) 78%, transparent 80% 100%), conic-gradient(var(--c) calc(var(--p) * 1%), var(--line) 0); }
+.skore.warn { --c: var(--warn); } .skore.danger { --c: var(--danger); }
+.skore b { font-size: 26px; line-height: 1; } .skore span { font-size: 11px; color: var(--text-2); }
+.prehled-dlazdice-mrizka { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.prehled-dlazdice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.prehled-dlazdice b { font-size: 24px; line-height: 1.1; }
+.prehled-dlazdice span { font-size: 13px; color: var(--text-2); }
+.prehled-dlazdice.je { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.prehled-dlazdice.je .ik { color: var(--warn); }
+.prehled-dlazdice:disabled { cursor: default; opacity: .7; }
+.prehled-dlazdice.je:hover { background: color-mix(in srgb, var(--warn) 10%, var(--panel-2)); }
+.prehled-seznam { display: flex; flex-direction: column; gap: 2px; }
+.prehled-polozka { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.prehled-polozka:hover { background: var(--panel-2); }
+.prehled-polozka .avatar { width: 34px; height: 34px; }
+.prehled-upozorneni { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.prehled-upozorneni li { display: flex; align-items: center; gap: 8px; }
+.prehled-upozorneni .ik { color: var(--warn); flex: none; }
+.prehled-kategorie { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.prehled-kat { display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.prehled-kat span { flex: 1; } .prehled-kat b { color: var(--text-2); }
+.prehled-kat:hover { border-color: var(--accent); }
+.prehled-sync { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.filtr-problem { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 14%, var(--panel)); }
+.filtr-problem .btn { margin-left: auto; }
+@media (max-width: 899px) { .prehled { grid-template-columns: 1fr; padding: 12px 12px 90px; } .prehled-dlazdice-mrizka { gap: 6px; } .prehled-dlazdice b { font-size: 20px; } }

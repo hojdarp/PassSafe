@@ -25,7 +25,7 @@
     sync: {},                   // { zapnuto, fileId, ucet, verze, spinavy, cas } – jen v tomto zařízení
     syncStav: null,
     sekce: 'trezor',            // trezor | generator | nastaveni | kos
-    filtr: { typ: 'vse', stitek: null, fav: false, q: '' },
+    filtr: { typ: 'vse', stitek: null, fav: false, q: '', problem: null },
     razeni: 'nazev',
     vybrana: null,
     ulozeno: null,
@@ -835,6 +835,7 @@
   }
 
   const NAV = [
+    { id: 'prehled', txt: 'Přehled', ik: 'home' },
     { id: 'trezor', txt: 'Trezor', ik: 'lock' },
     { id: 'generator', txt: 'Generátor', ik: 'dice' },
     { id: 'nastaveni', txt: 'Nastavení', ik: 'gear' }
@@ -851,7 +852,7 @@
     if (!S.trezor) return;
     const polozky = S.trezor.polozky(false);
     const bocni = h('nav', { class: 'bocni', 'aria-label': 'Hlavní navigace' },
-      h('div', { class: 'bocni-logo' }, ik('shield', 26), h('span', null, 'PassSAFE'), prepinacTematu('vlevo')),
+      h('div', { class: 'bocni-logo' }, h('button', { class: 'logo-tl', title: 'Přehled', onclick: () => jdi('prehled') }, ik('shield', 26), h('span', null, 'PassSAFE')), prepinacTematu('vlevo')),
       NAV.map((n) => h('button', { class: 'nav-pol' + (S.sekce === n.id ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik), n.txt)),
       h('div', { class: 'bocni-nadpis' }, 'Kategorie'),
       h('button', {
@@ -880,6 +881,7 @@
     if (S.sekce === 'generator') obsah = sekceGenerator();
     else if (S.sekce === 'nastaveni') obsah = sekceNastaveni();
     else if (S.sekce === 'kos') obsah = sekceKos();
+    else if (S.sekce === 'prehled') obsah = sekcePrehled(polozky);
     else obsah = sekceTrezor(polozky);
 
     const spodni = h('nav', { class: 'spodni', 'aria-label': 'Navigace' },
@@ -900,6 +902,7 @@
       if (f.typ !== 'vse' && p.type !== f.typ) return false;
       if (f.fav && !p.fav) return false;
       if (f.stitek && !p.tags.includes(f.stitek)) return false;
+      if (f.problem && !(S.problemy && S.problemy[f.problem].has(p.id))) return false;
       if (!q) return true;
       const def = Kat.def(p.type);
       const hledat = [p.title, p.notes, p.tags.join(' '), def.nazev];
@@ -910,6 +913,100 @@
     if (S.razeni === 'zmena') out.sort((a, b) => b.modified - a.modified);
     else out.sort((a, b) => (b.fav - a.fav) || a.title.localeCompare(b.title, 'cs'));
     return out;
+  }
+
+  // ------------------------------------------------------------ přehled (hlavní obrazovka)
+  const PROBLEM_TXT = { slabe: 'Slabá hesla', opak: 'Opakovaná hesla', stare: 'Hesla starší než rok', karty: 'Karty, které končí nebo už prošly' };
+  const ROK = 365 * 24 * 3600 * 1000;
+
+  function analyzaBezpecnosti(polozky) {
+    const sHeslem = polozky.filter((p) => p.f.Password);
+    const slabe = new Set(), opak = new Set(), stare = new Set(), karty = new Set();
+    const podleHesla = new Map();
+    for (const p of sHeslem) {
+      if (G.odhad(p.f.Password) < 50) slabe.add(p.id);
+      if (p.modified && Date.now() - p.modified > ROK) stare.add(p.id);
+      const a = podleHesla.get(p.f.Password) || []; a.push(p.id); podleHesla.set(p.f.Password, a);
+    }
+    for (const ids of podleHesla.values()) if (ids.length > 1) ids.forEach((id) => opak.add(id));
+    const konciKarty = [];
+    for (const p of polozky) {
+      const m = String(p.f.Platnost || '').match(/^(\d{2})\s*\/\s*(\d{2})$/);
+      if (!m) continue;
+      const konec = new Date(2000 + +m[2], +m[1], 1).getTime();
+      const zbyva = konec - Date.now();
+      if (zbyva < 60 * 24 * 3600 * 1000) { karty.add(p.id); konciKarty.push({ p, prosla: zbyva <= 0 }); }
+    }
+    const spatne = new Set([...slabe, ...opak, ...stare]);
+    const skore = sHeslem.length ? Math.round(100 * (1 - (slabe.size * 1 + opak.size * 0.8 + stare.size * 0.3) / (sHeslem.length * 2.1))) : 100;
+    return { slabe, opak, stare, karty, konciKarty, skore: Math.max(0, Math.min(100, skore)), sHeslem: sHeslem.length, vPoradku: sHeslem.length - spatne.size };
+  }
+
+  function sekcePrehled(polozky) {
+    const a = analyzaBezpecnosti(polozky);
+    S.problemy = a;
+    const otevriFiltr = (problem) => { S.sekce = 'trezor'; S.filtr = Object.assign({}, S.filtr, { typ: 'vse', fav: false, stitek: null, q: '', problem }); S.vybrana = null; vykresli(); };
+    const otevriPolozku = (p) => { S.sekce = 'trezor'; S.filtr.problem = null; S.vybrana = p.id; vykresli(); };
+    const barva = a.skore >= 80 ? 'ok' : a.skore >= 50 ? 'warn' : 'danger';
+    const dlazdice = (klic, n, txt, ikona) => h('button', { class: 'prehled-dlazdice' + (n ? ' je' : ''), disabled: !n, onclick: () => otevriFiltr(klic) },
+      ik(ikona, 20), h('b', null, String(n)), h('span', null, txt));
+    const radekPolozky = (p, pod) => h('button', { class: 'prehled-polozka', onclick: () => otevriPolozku(p) },
+      h('span', { class: 'avatar' }, ik(Kat.def(p.type).ikona, 18)),
+      h('span', { class: 'polozka-text' }, h('span', { class: 'polozka-nazev' }, p.title || 'Bez názvu'), h('span', { class: 'polozka-pod' }, pod)));
+
+    const obl = polozky.filter((p) => p.fav).sort((x, y) => x.title.localeCompare(y.title, 'cs')).slice(0, 6);
+    const posledni = polozky.slice().sort((x, y) => y.modified - x.modified).slice(0, 5);
+
+    const upozorneni = [];
+    for (const k of a.konciKarty) upozorneni.push(h('li', null, ik('card', 16), k.p.title + (k.prosla ? ' – karta už prošla' : ' – karta brzy končí (' + k.p.f.Platnost + ')')));
+    if (a.stare.size) upozorneni.push(h('li', null, ik('history', 16), pocetText(a.stare.size) + ' s heslem starším než rok'));
+    if (syncZapnuto() && S.sync.spinavy) upozorneni.push(h('li', null, ik('cloud', 16), 'Změny čekají na odeslání na Google Disk'));
+    if (!syncZapnuto()) upozorneni.push(h('li', null, ik('cloud', 16), 'Trezor se nesynchronizuje s Google Diskem'));
+
+    const syncTxt = syncZapnuto()
+      ? (S.sync.cas ? 'Synchronizováno ' + datum(S.sync.cas, true) : 'Synchronizace zapnutá') + (S.sync.ucet ? ' · ' + S.sync.ucet : '')
+      : 'Synchronizace vypnutá';
+
+    return h('div', { class: 'obsah prehled' },
+      h('section', { class: 'karta prehled-hlava' },
+        h('div', null, h('h1', null, 'Přehled'), h('p', { class: 'drobne' }, pocetText(polozky.length) + ' v trezoru')),
+        h('div', { class: 'akce vlevo' },
+          h('button', { class: 'btn primarni', onclick: () => novaPolozka() }, ik('plus', 18), 'Nová položka'),
+          h('button', { class: 'btn', onclick: () => jdi('generator') }, ik('dice', 18), 'Generátor'),
+          h('button', { class: 'btn', onclick: () => zamkni() }, ik('lock', 18), 'Zamknout'))),
+
+      h('section', { class: 'karta prehled-bezpecnost' },
+        h('h2', null, 'Bezpečnost hesel'),
+        h('div', { class: 'skore-radek' },
+          h('div', { class: 'skore ' + barva, style: '--p:' + a.skore }, h('b', null, String(a.skore)), h('span', null, 'ze 100')),
+          h('p', { class: 'drobne' }, a.sHeslem ? `${a.vPoradku} z ${a.sHeslem} hesel je v pořádku. Klepnutím na číslo zobrazíš položky.` : 'Zatím tu nejsou žádná hesla.')),
+        h('div', { class: 'prehled-dlazdice-mrizka' },
+          dlazdice('slabe', a.slabe.size, 'slabých', 'alert'),
+          dlazdice('opak', a.opak.size, 'opakovaných', 'copy'),
+          dlazdice('stare', a.stare.size, 'starších než rok', 'history'))),
+
+      h('section', { class: 'karta' }, h('h2', null, 'Upozornění'),
+        upozorneni.length ? h('ul', { class: 'prehled-upozorneni' }, upozorneni) : h('p', { class: 'drobne' }, 'Vše v pořádku, nic nevyžaduje pozornost.')),
+
+      h('section', { class: 'karta' }, h('h2', null, 'Oblíbené'),
+        obl.length ? h('div', { class: 'prehled-seznam' }, obl.map((p) => radekPolozky(p, podtitul(p) || Kat.def(p.type).nazev)))
+          : h('p', { class: 'drobne' }, 'Hvězdičkou v detailu položky si přidáš oblíbené sem.')),
+
+      h('section', { class: 'karta' }, h('h2', null, 'Naposledy upravené'),
+        posledni.length ? h('div', { class: 'prehled-seznam' }, posledni.map((p) => radekPolozky(p, datum(p.modified, true)))) : h('p', { class: 'drobne' }, 'Zatím nic.')),
+
+      h('section', { class: 'karta' }, h('h2', null, 'Kategorie'),
+        h('div', { class: 'prehled-kategorie' }, Kat.seznam().map((k) => {
+          const n = polozky.filter((p) => p.type === k.id).length;
+          return h('button', { class: 'prehled-kat', onclick: () => { S.sekce = 'trezor'; S.filtr.typ = k.id; S.filtr.fav = false; S.filtr.problem = null; S.vybrana = null; vykresli(); } },
+            ik(k.ikona, 18), h('span', null, k.nazev), h('b', null, String(n)));
+        }))),
+
+      h('section', { class: 'karta' }, h('h2', null, 'Synchronizace a zálohy'),
+        h('div', { class: 'prehled-sync' }, ik('cloud', 20), h('span', null, syncTxt)),
+        h('p', { class: 'drobne' }, 'Uloženo v tomto zařízení ' + (S.ulozeno ? datum(S.ulozeno, true) : 'při posledním odemčení') + '. Zálohu .kdbx stáhneš v Nastavení → Zálohy.'),
+        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn male', onclick: () => jdi('nastaveni') }, ik('gear', 16), 'Nastavení synchronizace a záloh')))
+    );
   }
 
   function sekceTrezor(polozky) {
@@ -942,6 +1039,8 @@
           prepinacTematu('mobil-jen'),
           h('button', { class: 'btn ikonove mobil-jen', 'aria-label': 'Zamknout', title: 'Zamknout', onclick: () => zamkni() }, ik('lock'))),
         cipy, stitkyEl,
+        S.filtr.problem ? h('div', { class: 'filtr-problem' }, ik('alert', 16), PROBLEM_TXT[S.filtr.problem],
+          h('button', { class: 'btn male', onclick: () => { S.filtr.problem = null; vykresli(); } }, 'Zrušit filtr')) : null,
         h('div', { class: 'radek-info' }, h('span', { id: 'pocet-vysledku' }, pocetText(vysledky.length)), razeni)),
       upozorneni(polozky.length),
       seznam,
