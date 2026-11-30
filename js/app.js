@@ -1766,6 +1766,9 @@
           prv.checked = true;
           toast('Otisk prstu zapnutý');
         } catch (e) {
+          if (e.message === 'PRF_NEPODPOROVANO' && !Bio.rezim) {
+            toast('Na serveru je stará verze souboru js/bio.js. Nahraj novou a aplikaci znovu otevři.', 'chyba'); return;
+          }
           if (e.message === 'PRF_NEPODPOROVANO') {
             const z = await volba('Telefon neumí nejbezpečnější režim',
               'Tento telefon nebo prohlížeč neumí odvodit šifrovací klíč přímo z otisku (chybí podpora PRF). Můžu zapnout záložní režim: hlavní heslo zašifruji klíčem, který zůstane jen v tomto prohlížeči a nejde z něj vyexportovat, a aplikace ho použije až po ověření otiskem. Je to pohodlné, ale méně bezpečné: kdo by ovládl tento telefon i prohlížeč (např. škodlivý program nebo odemčený rootnutý telefon), mohl by se k heslu dostat i bez otisku. Na ztraceném zamčeném telefonu data v bezpečí zůstávají.',

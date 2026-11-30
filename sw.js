@@ -1,5 +1,5 @@
 /* PassSAFE – service worker: aplikace funguje offline. Data trezoru tu nejsou, jen soubory aplikace. */
-const VERZE = 'passsafe-2.4.5';
+const VERZE = 'passsafe-2.4.6';
 const SOUBORY = [
   './', 'index.html', 'oauth.html', 'soukromi.html', 'css/app.css', 'manifest.webmanifest',
   'lib/kdbxweb.min.js', 'lib/argon2.umd.min.js',
@@ -8,7 +8,7 @@ const SOUBORY = [
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png'
 ];
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERZE).then((c) => c.addAll(SOUBORY)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERZE).then((c) => c.addAll(SOUBORY.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== VERZE).map((x) => caches.delete(x)))).then(() => self.clients.claim()));
@@ -16,9 +16,10 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  // nejdřív síť (aby se aktualizace projevily), při výpadku cache
+  // nejdřív síť (aby se aktualizace projevily), při výpadku cache.
+  // cache: 'no-cache' = vždy se zeptat serveru, jestli se soubor nezměnil (jinak prohlížeč vrací staré kopie)
   e.respondWith(
-    fetch(e.request).then((r) => {
+    fetch(e.request.mode === 'navigate' ? e.request.url : e.request, { cache: 'no-cache' }).then((r) => {
       if (r.ok) { const kopie = r.clone(); caches.open(VERZE).then((c) => c.put(e.request, kopie)); }
       return r;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('index.html')))
