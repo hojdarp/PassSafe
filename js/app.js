@@ -1283,6 +1283,53 @@
           h('button', { class: 'btn ikonove', 'aria-label': 'Kopírovat ' + label, title: 'Kopírovat', onclick: () => kopiruj(hodnota, label + ' zkopírováno') }, ik('copy')))));
   }
 
+  // ---- 2FA kódy (TOTP, RFC 6238): tajný klíč base32 nebo otpauth:// odkaz
+  function totpParam(v) {
+    let secret = String(v || '').trim(), digits = 6, period = 30, alg = 'SHA-1';
+    if (/^otpauth:/i.test(secret)) {
+      try {
+        const u = new URL(secret); const q = u.searchParams;
+        secret = q.get('secret') || ''; digits = +q.get('digits') || 6; period = +q.get('period') || 30;
+        alg = { SHA256: 'SHA-256', SHA512: 'SHA-512' }[(q.get('algorithm') || '').toUpperCase()] || 'SHA-1';
+      } catch (e) { return null; }
+    }
+    secret = secret.replace(/[\s-]/g, '').replace(/=+$/, '').toUpperCase();
+    if (!/^[A-Z2-7]{8,}$/.test(secret)) return null;
+    const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bity = '';
+    for (const c of secret) bity += A.indexOf(c).toString(2).padStart(5, '0');
+    const klic = new Uint8Array(Math.floor(bity.length / 8)).map((_, i) => parseInt(bity.slice(i * 8, i * 8 + 8), 2));
+    return { klic, digits: Math.min(10, Math.max(6, digits)), period: Math.max(10, period), alg };
+  }
+  async function totpKod(par, cas) {
+    const citac = Math.floor(cas / 1000 / par.period), b = new DataView(new ArrayBuffer(8));
+    b.setUint32(0, Math.floor(citac / 2 ** 32)); b.setUint32(4, citac >>> 0);
+    const k = await crypto.subtle.importKey('raw', par.klic, { name: 'HMAC', hash: par.alg }, false, ['sign']);
+    const hm = new Uint8Array(await crypto.subtle.sign('HMAC', k, b.buffer)), o = hm[hm.length - 1] & 15;
+    const n = ((hm[o] & 127) << 24 | hm[o + 1] << 16 | hm[o + 2] << 8 | hm[o + 3]) % 10 ** par.digits;
+    return String(n).padStart(par.digits, '0');
+  }
+  function radekTotp(tajny) {
+    const par = totpParam(tajny);
+    if (!par) return null;
+    const kod = h('span', { class: 'pole-hodnota mono totp-kod' }, '······');
+    const kruh = h('span', { class: 'totp-kruh', 'aria-hidden': 'true' });
+    let aktualni = '';
+    const el = h('div', { class: 'pole' }, h('div', { class: 'pole-label' }, '2FA kód'),
+      h('div', { class: 'pole-radek' }, kod, h('div', { class: 'pole-akce' }, kruh,
+        h('button', { class: 'btn ikonove', 'aria-label': 'Kopírovat 2FA kód', title: 'Kopírovat', onclick: () => kopiruj(aktualni, '2FA kód zkopírován') }, ik('copy')))));
+    const tik = async () => {
+      if (!el.isConnected && aktualni) { clearInterval(t); return; }
+      const ted = Date.now(), zbyva = par.period - (Math.floor(ted / 1000) % par.period);
+      kruh.style.setProperty('--p', String(Math.round(100 * zbyva / par.period)));
+      kruh.textContent = String(zbyva);
+      kruh.classList.toggle('konci', zbyva <= 5);
+      const k = await totpKod(par, ted).catch(() => null);
+      if (k && k !== aktualni) { aktualni = k; kod.textContent = k.slice(0, Math.ceil(k.length / 2)) + ' ' + k.slice(Math.ceil(k.length / 2)); }
+    };
+    const t = setInterval(tik, 1000); tik();
+    return el;
+  }
+
   const volbyPole = (d) => ({
     skryte: Kat.CHRANENE.has(d.kind), url: d.kind === 'url', vice: d.kind === 'secretarea' || d.kind === 'textarea',
     mono: d.kind === 'password' || d.kind === 'secret'
@@ -1334,6 +1381,7 @@
         }, ik('star', 22))),
       h('div', { class: 'detail-pole' },
         pole,
+        p.custom.filter((c) => c.name === 'otp').map((c) => radekTotp(c.value)),
         p.custom.map((c) => radekPole(c.name === 'otp' ? '2FA – tajný klíč' : c.name, c.value, { skryte: c.hidden, mono: c.hidden, vice: c.value.includes('\n') })),
         radekPole(p.type === 'note' ? 'Text poznámky' : 'Poznámka', p.notes, { vice: true }),
         p.tags.length ? h('div', { class: 'pole' }, h('div', { class: 'pole-label' }, 'Štítky'),

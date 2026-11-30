@@ -529,3 +529,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .historie-radek { display: flex; align-items: flex-end; gap: 8px; }
 .historie-radek > .pole { flex: 1; }
 .historie-radek > .btn { margin-bottom: 10px; flex: none; }
+.totp-kod { font-size: 22px; font-weight: 700; letter-spacing: .08em; color: var(--accent); }
+.totp-kruh { --p: 100; width: 30px; height: 30px; border-radius: 50%; display: grid; place-content: center; font-size: 11px; color: var(--text-2);
+  background: radial-gradient(closest-side, var(--panel) 72%, transparent 74%), conic-gradient(var(--accent) calc(var(--p) * 1%), var(--line) 0); }
+.totp-kruh.konci { background: radial-gradient(closest-side, var(--panel) 72%, transparent 74%), conic-gradient(var(--danger) calc(var(--p) * 1%), var(--line) 0); color: var(--danger); }
