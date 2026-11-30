@@ -344,3 +344,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .f-chyba:empty { display: none; }
 .f-pole.spatne .inp { border-color: var(--danger); }
 .povinne { color: var(--danger); }
+.vyzva-otisk { position: fixed; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 2147483647; width: min(440px, calc(100% - 32px)); display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow); }
+.vyzva-otisk .ik { grid-row: span 2; color: var(--accent); }
+.vyzva-otisk span { color: var(--text-2); font-size: 13px; }

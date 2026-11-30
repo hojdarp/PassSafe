@@ -633,12 +633,15 @@
     const odemkniOtiskem = async () => {
       chyba.textContent = '';
       let heslo;
+      const vyzva = cekejNaOtisk();
       try {
         heslo = await venku(() => Bio.odemkni());
       } catch (e) {
+        vyzva();
         if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') chyba.textContent = 'Otisk se nepodařilo ověřit: ' + (e.message || e.name);
         return;
       }
+      vyzva();
       try {
         await otevrenoHeslem(await U.nactiTrezor(), heslo);
       } catch (err) {
@@ -1398,6 +1401,15 @@
   }
 
   // ---------------- nastavení: otisk prstu
+  // Okno Windows Hello / Androidu kreslí systém a text do něj dát nejde, proto výzva v aplikaci.
+  function cekejNaOtisk() {
+    const el = h('div', { class: 'vyzva-otisk', role: 'status' }, ik('finger', 40),
+      h('b', null, 'Přilož prst ke čtečce otisků'),
+      h('span', null, 'Na PC případně zadej PIN Windows Hello. Pokud se nic neděje, zkontroluj, že je čtečka připojená.'));
+    document.body.append(el);
+    return () => el.remove();
+  }
+
   function radekOtisk() {
     const el = h('div', { class: 'nast-radek' }, h('span', null, 'Odemykat otiskem prstu'), h('span', { class: 'drobne' }, 'Zjišťuji…'));
     if (!Bio) return null;
@@ -1413,8 +1425,9 @@
         if (!(await overHeslo(heslo))) { toast('Špatné hlavní heslo', 'chyba'); return; }
         const ok = await volba('Přilož prst', 'Po klepnutí tě telefon požádá o otisk prstu (nebo zámek obrazovky).', [['ano', 'Pokračovat', 'primarni'], [null, 'Zrušit']]);
         if (ok !== 'ano') return;
+        const vyzva = cekejNaOtisk();
         try {
-          await venku(() => Bio.zapni(heslo, 'PassSAFE'));
+          await venku(() => Bio.zapni(heslo, 'PassSAFE')).finally(vyzva);
           prv.checked = true;
           toast('Otisk prstu zapnutý');
         } catch (e) {
