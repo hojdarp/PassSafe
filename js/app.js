@@ -166,6 +166,26 @@
     try { await navigator.clipboard.writeText(''); schrankaCekaNaFokus = false; } catch (e) { schrankaCekaNaFokus = true; }
   }
   window.addEventListener('focus', () => { if (schrankaCekaNaFokus) vymazSchranku(); });
+  const smiKopirovatHesla = () => !!(S.nastaveni && S.nastaveni.kopirovatHesla);
+
+  // Před povolením kopírování hesel ukáže doporučení k zabezpečení schránky.
+  function doporuceniSchranky() {
+    return new Promise((res) => {
+      let ok = false;
+      const d = dialog(h('div', { class: 'dlg-telo' },
+        h('h2', null, 'Povolit kopírování hesel?'),
+        h('p', null, 'PassSAFE po zkopírování schránku sám smaže (dobu nastavíš níže v „Smazat schránku po“). Slabé místo ale může být systém:'),
+        h('ul', { class: 'doporuceni' },
+          h('li', null, h('b', null, 'Historie schránky (Win+V)'), ' si nechá kopii hesla, i když ji PassSAFE ze schránky smaže. Prohlížeč tomu neumí zabránit.'),
+          h('li', null, h('b', null, 'Synchronizace schránky'), ' mezi zařízeními (Windows, Phone Link, klávesnice v telefonu) může heslo poslat i jinam.')),
+        h('p', null, h('b', null, 'Doporučení: '), 've Windows otevři Nastavení → Systém → Schránka a vypni „Historie schránky“ i „Synchronizovat mezi zařízeními“. Na telefonu vypni synchronizaci schránky v klávesnici.'),
+        h('p', { class: 'drobne' }, 'Proti škodlivému programu, který už v zařízení běží, neochrání žádný správce hesel.'),
+        h('div', { class: 'akce' },
+          h('button', { class: 'btn', onclick: () => d.close() }, 'Zrušit'),
+          h('button', { class: 'btn primarni', onclick: () => { ok = true; d.close(); } }, ik('check', 18), 'Rozumím, povolit'))
+      ), { onclose: () => res(ok) });
+    });
+  }
 
   // ------------------------------------------------------------ automatický zámek
   let zamekTimer = null;
@@ -838,7 +858,7 @@
           h('span', { class: 'polozka-text' },
             h('span', { class: 'polozka-nazev' }, p.fav ? ik('star', 14, 'hvezdicka') : null, p.title || 'Bez názvu'),
             h('span', { class: 'polozka-pod' }, podtitul(p) || def.nazev))),
-        heslo ? h('button', { class: 'btn ikonove kopir', title: 'Kopírovat heslo', 'aria-label': 'Kopírovat heslo ' + p.title, onclick: () => kopiruj(heslo, 'Heslo zkopírováno') }, ik('copy')) : null));
+        heslo && smiKopirovatHesla() ? h('button', { class: 'btn ikonove kopir', title: 'Kopírovat heslo', 'aria-label': 'Kopírovat heslo ' + p.title, onclick: () => kopiruj(heslo, 'Heslo zkopírováno') }, ik('copy')) : null));
     }
   }
 
@@ -875,6 +895,7 @@
       h('div', { class: 'pole-label' }, label),
       h('div', { class: 'pole-radek' }, val,
         h('div', { class: 'pole-akce' }, oko, odkaz,
+          skryte && !smiKopirovatHesla() ? null :
           h('button', { class: 'btn ikonove', 'aria-label': 'Kopírovat ' + label, title: 'Kopírovat', onclick: () => kopiruj(hodnota, label + ' zkopírováno') }, ik('copy')))));
   }
 
@@ -1120,7 +1141,7 @@
       vystup, sila, silaTxt,
       h('div', { class: 'akce' },
         h('button', { type: 'button', class: 'btn', onclick: generuj }, ik('refresh', 18), 'Znovu'),
-        h('button', { type: 'button', class: 'btn', onclick: () => kopiruj(aktualni, 'Heslo zkopírováno') }, ik('copy', 18), 'Kopírovat'),
+        smiKopirovatHesla() ? h('button', { type: 'button', class: 'btn', onclick: () => kopiruj(aktualni, 'Heslo zkopírováno') }, ik('copy', 18), 'Kopírovat') : null,
         onPouzij ? h('button', { type: 'button', class: 'btn primarni', onclick: () => onPouzij(aktualni) }, ik('check', 18), 'Použít') : null),
       volby);
   }
@@ -1491,6 +1512,12 @@
         radekOtisk(),
         vyber('zamekMin', [[1, '1 minuta'], [5, '5 minut'], [15, '15 minut'], [30, '30 minut'], [0, 'Nikdy']], 'Zamknout po nečinnosti'),
         h('div', { class: 'nast-radek' }, h('span', null, 'Zamknout při skrytí aplikace'), prepinac(n.zamekPriSkryti, (v) => zmen('zamekPriSkryti', v), 'Zamknout při skrytí aplikace')),
+        h('div', { class: 'nast-radek' }, h('span', null, 'Kopírování hesel do schránky'), prepinac(smiKopirovatHesla(), async (v, el) => {
+          if (v && !(await doporuceniSchranky())) { el.checked = false; return; }
+          await zmen('kopirovatHesla', v);
+          toast(v ? 'Kopírování hesel povoleno' : 'Kopírování hesel vypnuto');
+        }, 'Kopírování hesel do schránky')),
+        h('p', { class: 'drobne' }, 'Týká se hesel, PINů, čísel karet a dalších skrytých polí. Jméno, e-mail nebo adresu jde kopírovat vždy.'),
         vyber('schrankaS', [[15, '15 s'], [30, '30 s'], [60, '60 s'], [0, 'Nemazat']], 'Smazat schránku po'),
         h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zmenaHesla }, ik('key', 18), 'Změnit hlavní heslo'))),
 
