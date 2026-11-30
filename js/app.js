@@ -977,15 +977,17 @@
         onclick: async () => { const v = await vyberHeslo(); if (v) { inp.value = v; inp.classList.remove('tajne'); inp.dispatchEvent(new Event('input')); } }
       }, ik('dice')));
     }
+    inp.addEventListener('input', () => { const b = inp.closest('.f-pole'); if (b) { b.classList.remove('spatne'); b.querySelector('.f-chyba').textContent = ''; } });
     return h('div', { class: 'f-pole' },
-      h('label', { for: id }, d.label),
+      h('label', { for: id }, d.label, d.req ? h('span', { class: 'povinne' }, ' *') : null),
       h('div', { class: 'f-radek' }, prvky),
-      d.kind === 'password' ? silomer(inp) : null);
+      d.kind === 'password' ? silomer(inp) : null,
+      h('div', { class: 'f-chyba', 'aria-live': 'polite' }));
   }
 
   function editor(puvodni) {
     const p = kopie(puvodni);
-    const titul = h('input', { class: 'inp', id: 'f-title', value: p.title, autocomplete: 'off', placeholder: 'např. Seznam e-mail, router v obýváku' });
+    const titul = h('input', { class: 'inp', id: 'f-title', value: p.title, autocomplete: 'off', placeholder: 'např. Seznam e-mail, router v obýváku', oninput: () => { const b = titul.closest('.f-pole'); b.classList.remove('spatne'); b.querySelector('.f-chyba').textContent = ''; } });
     const poleBox = h('div', { class: 'pole-box' });
     const precti = () => { poleBox.querySelectorAll('[data-kdbx]').forEach((el) => { p.f[el.dataset.kdbx] = el.value; }); };
     const kresliPole = () => { poleBox.replaceChildren(...Kat.vsechnaPole(Kat.def(p.type)).map((d) => polePrvek(d, p.f[d.kdbx]))); };
@@ -1016,12 +1018,27 @@
       onsubmit: async (e) => {
         e.preventDefault();
         precti();
+        // kontrola polí: povinná a formát
+        const def = Kat.def(p.type);
+        let prvni = null;
+        const pozor = [];
+        const ukaz = (el, text) => { const b = el.closest('.f-pole'); b.classList.add('spatne'); b.querySelector('.f-chyba').textContent = text; if (!prvni) prvni = el; };
+        if (!titul.value.trim() && p.f.SSID) titul.value = p.f.SSID.trim();
+        if (!titul.value.trim()) ukaz(titul, 'Povinné pole');
+        for (const d of Kat.vsechnaPole(def)) {
+          const el = poleBox.querySelector(`[data-kdbx="${CSS.escape(d.kdbx)}"]`);
+          const r = Kat.over(d, p.f[d.kdbx]);
+          if (r && r.chyba && el) ukaz(el, r.chyba);
+          else if (r && r.pozor) pozor.push(d.label + ': ' + r.pozor);
+        }
+        if (prvni) { chyba.textContent = 'Oprav zvýrazněná pole.'; prvni.focus(); return; }
+        for (const d of Kat.vsechnaPole(def)) if (p.f[d.kdbx] != null) p.f[d.kdbx] = Kat.uprav(d, p.f[d.kdbx]);
+        if (pozor.length) toast(pozor.join(' · '), 'info');
         p.title = titul.value.trim();
         p.tags = stitky.value.split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean);
         p.notes = pozn.value;
         p.fav = fav.checked;
         p.custom = Array.from(vlastni.children, (r) => r._data()).filter((c) => c.name);
-        if (!p.title && !p.f.UserName && !p.f['E-mail'] && !p.f.SSID) { chyba.textContent = 'Vyplň název (k čemu údaje jsou).'; titul.focus(); return; }
         const jmena = p.custom.map((c) => c.name);
         if (new Set(jmena).size !== jmena.length) { chyba.textContent = 'Vlastní pole musí mít různé názvy.'; return; }
         const id = S.trezor.ulozPolozku(p);
@@ -1034,7 +1051,7 @@
       }
     },
     nadpis,
-    h('div', { class: 'f-pole' }, h('label', { for: 'f-title' }, 'Název (k čemu to je)'), titul),
+    h('div', { class: 'f-pole' }, h('label', { for: 'f-title' }, 'Název (k čemu to je)', h('span', { class: 'povinne' }, ' *')), titul, h('div', { class: 'f-chyba', 'aria-live': 'polite' })),
     h('div', { class: 'f-pole' }, h('label', { for: 'f-kat' }, 'Kategorie'), katSel),
     poleBox,
     h('div', { class: 'f-pole' }, h('label', { for: 'f-notes' }, p.type === 'note' ? 'Text poznámky' : 'Poznámka'), pozn),
@@ -1324,14 +1341,15 @@
       const label = h('input', { class: 'inp', value: d.label || '', placeholder: 'Název pole', 'aria-label': 'Název pole' });
       const druh = h('select', { class: 'inp', 'aria-label': 'Druh pole', onchange: () => { moz.hidden = druh.value !== 'select'; } },
         Kat.DRUHY.map(([v, t]) => h('option', { value: v, selected: (d.kind || 'text') === v }, t)));
+      const pov = h('input', { type: 'checkbox', checked: !!d.req, 'aria-label': 'Povinné pole' });
       const moz = h('input', { class: 'inp moznosti', value: (d.opts || []).join(', '), placeholder: 'Možnosti oddělené čárkou', 'aria-label': 'Možnosti výběru', hidden: (d.kind || 'text') !== 'select' });
       r.nahoru = h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Nahoru', onclick: () => { const i = radky.indexOf(r); radky.splice(i, 1); radky.splice(i - 1, 0, r); kresliPole(); } }, ik('up', 18));
       r.dolu = h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Dolů', onclick: () => { const i = radky.indexOf(r); radky.splice(i, 1); radky.splice(i + 1, 0, r); kresliPole(); } }, ik('down', 18));
       r.el = h('div', { class: 'pole-def' }, label, druh,
-        h('div', { class: 'pole-def-akce' }, r.nahoru, r.dolu,
+        h('div', { class: 'pole-def-akce' }, h('label', { class: 'check male', title: 'Povinné pole' }, pov, 'povinné'), r.nahoru, r.dolu,
           h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Odebrat pole', onclick: () => { radky.splice(radky.indexOf(r), 1); kresliPole(); } }, ik('close', 18))),
         moz);
-      r.data = () => ({ kdbx: r.kdbx, label: label.value.trim(), kind: druh.value, opts: druh.value === 'select' ? moz.value.split(',').map((x) => x.trim()).filter(Boolean) : undefined });
+      r.data = () => ({ kdbx: r.kdbx, label: label.value.trim(), kind: druh.value, req: pov.checked || undefined, check: druh.value === (d.kind || 'text') ? d.check : undefined, opts: druh.value === 'select' ? moz.value.split(',').map((x) => x.trim()).filter(Boolean) : undefined });
       radky.push(r);
     };
     k.pole.forEach(pridej);

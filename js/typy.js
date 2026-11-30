@@ -8,7 +8,7 @@
   // základní pole každé položky (klíč = název pole v KDBX)
   const ZAKLAD = [
     { kdbx: 'UserName', label: 'Uživatelské jméno', kind: 'text', autocomplete: 'username' },
-    { kdbx: 'E-mail', label: 'E-mail', kind: 'email' },
+    { kdbx: 'E-mail', label: 'E-mail', kind: 'email', check: 'email' },
     { kdbx: 'Password', label: 'Heslo', kind: 'password' }
   ];
 
@@ -32,43 +32,31 @@
   const UMISTENI = { kdbx: 'Umístění', label: 'Umístění', kind: 'text' };
 
   const VYCHOZI = [
-    { id: 'web', nazev: 'Weby', ikona: 'web', pole: [{ kdbx: 'URL', label: 'Webová adresa', kind: 'url' }] },
+    { id: 'web', nazev: 'Weby', ikona: 'web', pole: [{ kdbx: 'URL', label: 'Webová adresa', kind: 'url', check: 'url' }] },
     {
-      id: 'email', nazev: 'Google a e-mail', ikona: 'mail', pole: [
-        { kdbx: 'Poskytovatel', label: 'Poskytovatel', kind: 'select', opts: ['Gmail', 'Seznam', 'Outlook', 'iCloud', 'Centrum', 'Jiný'] },
-        KODY,
-        { kdbx: 'Obnovovací e-mail', label: 'Obnovovací e-mail', kind: 'email' },
-        { kdbx: 'Obnovovací telefon', label: 'Obnovovací telefon', kind: 'text' },
-        { kdbx: 'IMAP/SMTP server', label: 'IMAP/SMTP server', kind: 'text' }
+      id: 'email', nazev: 'E-maily', ikona: 'mail', pole: [
+        { kdbx: 'Obnovovací e-mail', label: 'Obnovovací e-mail', kind: 'email', check: 'email' },
+        { kdbx: 'Obnovovací telefon', label: 'Obnovovací telefon', kind: 'text', check: 'phone' },
+        { kdbx: 'IMAP/SMTP server', label: 'IMAP/SMTP server', kind: 'text', check: 'host' }
       ]
     },
     {
       id: 'microsoft', nazev: 'Microsoft', ikona: 'ms', pole: [
-        { kdbx: 'PIN Windows', label: 'PIN Windows', kind: 'secret' },
-        { kdbx: 'Obnovovací kód', label: 'Obnovovací kód', kind: 'secret' },
-        { kdbx: 'Produktové klíče', label: 'Produktové klíče a licence', kind: 'secretarea' }
+        { kdbx: 'PIN Windows', label: 'PIN Windows', kind: 'secret', check: 'pinwin' },
+        { kdbx: 'Produktové klíče', label: 'Produktové klíče a licence', kind: 'secretarea', check: 'prodkey' }
       ]
     },
-    {
-      id: 'wifi', nazev: 'Wi-Fi', ikona: 'wifi', pole: [
-        { kdbx: 'SSID', label: 'Název sítě (SSID)', kind: 'text' },
-        { kdbx: 'Zabezpečení', label: 'Zabezpečení', kind: 'select', opts: ['WPA2', 'WPA3', 'WPA2/WPA3', 'WPA', 'WEP', 'Otevřená'] },
-        { kdbx: 'Skrytá síť', label: 'Skrytá síť', kind: 'select', opts: ['Ne', 'Ano'] },
-        UMISTENI
-      ]
-    },
+    { id: 'wifi', nazev: 'Wi-Fi', ikona: 'wifi', pole: [{ kdbx: 'SSID', label: 'Název sítě (SSID)', kind: 'text', check: 'ssid', req: true }] },
     {
       id: 'hardware', nazev: 'Hardware', ikona: 'hw', pole: [
         { kdbx: 'Zařízení', label: 'Zařízení / model', kind: 'text' },
-        { kdbx: 'Adresa správy', label: 'Adresa správy (IP / URL)', kind: 'url' },
+        { kdbx: 'Adresa správy', label: 'Adresa správy (IP / URL)', kind: 'url', check: 'ipurl' },
         { kdbx: 'PIN', label: 'PIN / servisní kód', kind: 'secret' },
-        { kdbx: 'MAC adresa', label: 'MAC adresa', kind: 'text' },
-        { kdbx: 'Sériové číslo', label: 'Sériové číslo', kind: 'text' },
         UMISTENI
       ]
     },
     {
-      id: 'game', nazev: 'Hry', ikona: 'game', pole: [
+      id: 'game', nazev: 'Herní klienti', ikona: 'game', pole: [
         { kdbx: 'Platforma', label: 'Platforma', kind: 'select', opts: ['Steam', 'Battle.net', 'Epic Games', 'Riot Games', 'EA app', 'Ubisoft Connect', 'GOG', 'Xbox / Microsoft', 'PlayStation Network', 'Nintendo', 'Rockstar', 'Jiná'] },
         KODY
       ]
@@ -76,16 +64,79 @@
     { id: 'note', nazev: 'Poznámky', ikona: 'note', pole: [] },
     {
       id: 'card', nazev: 'Platební karty', ikona: 'card', pole: [
-        { kdbx: 'Držitel', label: 'Držitel', kind: 'text' },
-        { kdbx: 'Číslo karty', label: 'Číslo karty', kind: 'secret' },
-        { kdbx: 'Platnost', label: 'Platnost (MM/RR)', kind: 'text' },
-        { kdbx: 'CVV', label: 'CVV', kind: 'secret' },
-        { kdbx: 'PIN', label: 'PIN', kind: 'secret' },
+        { kdbx: 'Držitel', label: 'Držitel', kind: 'text', req: true },
+        { kdbx: 'Číslo karty', label: 'Číslo karty', kind: 'secret', check: 'card', req: true },
+        { kdbx: 'Platnost', label: 'Platnost (MM/RR)', kind: 'text', check: 'expiry', req: true },
+        { kdbx: 'CVV', label: 'CVV', kind: 'secret', check: 'cvv', req: true },
+        { kdbx: 'PIN', label: 'PIN', kind: 'secret', check: 'pin46' },
         { kdbx: 'Banka', label: 'Banka', kind: 'text' }
       ]
     },
     { id: 'custom', nazev: 'Vlastní', ikona: 'custom', pole: [] }
   ];
+
+  // Kontrola vyplněného pole. Vrací null (v pořádku), { chyba } (nejde uložit) nebo { pozor } (jen upozornění).
+  const RE = {
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,
+    phone: /^\+?[0-9][0-9 ()/-]{5,19}$/,
+    host: /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d{1,5})?$/i,
+    ipv4: /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}(:\d{1,5})?$/,
+    prodkey: /[A-Z0-9]{5}(-[A-Z0-9]{5}){4}/i
+  };
+  function platnaUrl(v) {
+    try {
+      const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? v : 'https://' + v);
+      return !!u.hostname && (u.hostname.includes('.') || u.hostname === 'localhost' || /^\[/.test(u.hostname));
+    } catch (e) { return false; }
+  }
+  function luhn(c) {
+    let s = 0;
+    for (let i = 0; i < c.length; i++) { let d = +c[c.length - 1 - i]; if (i % 2) { d *= 2; if (d > 9) d -= 9; } s += d; }
+    return s % 10 === 0;
+  }
+  function over(d, v) {
+    v = String(v == null ? '' : v);
+    const t = v.trim();
+    if (!t) return d.req ? { chyba: 'Povinné pole' } : null;
+    const druh = d.check || ({ email: 'email', url: 'url' })[d.kind];
+    switch (druh) {
+      case 'email': return RE.email.test(t) ? null : { chyba: 'Zadej e-mail ve tvaru jmeno@domena.cz' };
+      case 'url': return platnaUrl(t) ? null : { chyba: 'Neplatná webová adresa' };
+      case 'ipurl': return RE.ipv4.test(t) || platnaUrl(t) ? null : { chyba: 'Zadej IP adresu (192.168.1.1) nebo webovou adresu' };
+      case 'phone': return RE.phone.test(t) ? null : { chyba: 'Zadej telefon, např. +420 777 123 456' };
+      case 'host': return RE.host.test(t) ? null : { chyba: 'Zadej název serveru, např. imap.seznam.cz nebo smtp.gmail.com:587' };
+      case 'pinwin': return /^\d{4,16}$/.test(t) ? null : { chyba: 'PIN má 4 až 16 číslic' };
+      case 'pin46': return /^\d{4,6}$/.test(t) ? null : { chyba: 'PIN má 4 až 6 číslic' };
+      case 'cvv': return /^\d{3,4}$/.test(t) ? null : { chyba: 'CVV má 3 nebo 4 číslice' };
+      case 'ssid': return new TextEncoder().encode(t).length <= 32 ? null : { chyba: 'Název sítě má nejvýš 32 znaků' };
+      case 'prodkey': {
+        const spatne = t.split('\n').map((x) => x.trim()).filter(Boolean).filter((x) => !RE.prodkey.test(x));
+        return spatne.length ? { chyba: 'Každý řádek musí obsahovat klíč XXXXX-XXXXX-XXXXX-XXXXX-XXXXX' } : null;
+      }
+      case 'card': {
+        const c = t.replace(/[\s-]/g, '');
+        if (!/^\d{13,19}$/.test(c)) return { chyba: 'Číslo karty má 13 až 19 číslic' };
+        return luhn(c) ? null : { chyba: 'Číslo karty není platné (překlep?)' };
+      }
+      case 'expiry': {
+        const m = t.match(/^(\d{2})\s*\/\s*(\d{2})$/);
+        if (!m || +m[1] < 1 || +m[1] > 12) return { chyba: 'Zadej platnost ve tvaru MM/RR, např. 08/29' };
+        const now = new Date(), konec = new Date(2000 + +m[2], +m[1], 1);
+        return konec <= now ? { pozor: 'Karta je prošlá' } : null;
+      }
+      default:
+        if (d.kind === 'number' && !/^[0-9 .,+-]+$/.test(t)) return { chyba: 'Zadej číslo' };
+        return null;
+    }
+  }
+  // úprava hodnoty před uložením (ořezání mezer, doplnění https://)
+  function uprav(d, v) {
+    let t = String(v == null ? '' : v);
+    if (d.kind !== 'textarea' && d.kind !== 'secretarea' && d.kind !== 'password') t = t.trim();
+    if (t && (d.check === 'url' || (!d.check && d.kind === 'url')) && !/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) t = 'https://' + t;
+    if (t && d.check === 'expiry') t = t.replace(/\s+/g, '');
+    return t;
+  }
 
   const STANDARD = ['Title', 'UserName', 'Password', 'URL', 'Notes'];
   const ZAKLAD_KLICE = new Set(['Title', 'Notes', ...ZAKLAD.map((z) => z.kdbx)]);
@@ -94,7 +145,7 @@
   let seznam = kopie(VYCHOZI);
 
   const Kat = {
-    ZAKLAD, DRUHY, CHRANENE, STANDARD, ZAKLAD_KLICE,
+    ZAKLAD, DRUHY, CHRANENE, STANDARD, ZAKLAD_KLICE, over, uprav,
     vychozi: () => kopie(VYCHOZI),
     nastav(s) { seznam = Array.isArray(s) && s.length ? kopie(s) : kopie(VYCHOZI); },
     seznam: () => seznam,

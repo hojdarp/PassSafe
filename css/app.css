@@ -340,3 +340,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .uvod-karta .btn.velke { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .stranka { max-width: 760px; margin: 0 auto; padding: 24px 16px; }
 .tajne { -webkit-text-security: disc; text-security: disc; }
+.f-chyba { color: var(--danger); font-size: 13px; min-height: 0; margin-top: 4px; }
+.f-chyba:empty { display: none; }
+.f-pole.spatne .inp { border-color: var(--danger); }
+.povinne { color: var(--danger); }
