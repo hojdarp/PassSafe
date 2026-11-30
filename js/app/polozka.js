@@ -1,0 +1,349 @@
+/* PassSAFE – Detail položky, 2FA kódy, editor položky a generátor hesel.
+   Soubory js/app/*.js sdílejí jeden prostor jmen (běžné skripty, načítané v pořadí z index.html). */
+'use strict';
+
+// ---------------- detail položky
+function radekPole(label, hodnota, o) {
+  o = o || {};
+  if (!hodnota) return null;
+  const skryte = !!o.skryte;
+  const val = h(o.vice ? 'pre' : 'span', { class: 'pole-hodnota' + (skryte ? ' skryte' : '') + (o.mono ? ' mono' : '') }, skryte ? '••••••••••' : hodnota);
+  let odkryto = false;
+  const oko = skryte ? h('button', {
+    class: 'btn ikonove', 'aria-label': 'Zobrazit ' + label, title: 'Zobrazit / skrýt',
+    onclick: () => { odkryto = !odkryto; val.textContent = odkryto ? hodnota : '••••••••••'; val.classList.toggle('skryte', !odkryto); }
+  }, ik('eye')) : null;
+  const odkaz = o.url ? h('a', { class: 'btn ikonove', href: /^[a-z]+:\/\//i.test(hodnota) ? hodnota : 'https://' + hodnota, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Otevřít', title: 'Otevřít' }, ik('open')) : null;
+  return h('div', { class: 'pole' },
+    h('div', { class: 'pole-label' }, label),
+    h('div', { class: 'pole-radek' }, val,
+      h('div', { class: 'pole-akce' }, oko, odkaz,
+        skryte && !smiKopirovatHesla() ? null :
+        h('button', { class: 'btn ikonove', 'aria-label': 'Kopírovat ' + label, title: 'Kopírovat', onclick: () => kopiruj(hodnota, label + ' zkopírováno') }, ik('copy')))));
+}
+
+// ---- 2FA kódy (TOTP, RFC 6238): tajný klíč base32 nebo otpauth:// odkaz
+function totpParam(v) {
+  let secret = String(v || '').trim(), digits = 6, period = 30, alg = 'SHA-1';
+  if (/^otpauth:/i.test(secret)) {
+    try {
+      const u = new URL(secret); const q = u.searchParams;
+      secret = q.get('secret') || ''; digits = +q.get('digits') || 6; period = +q.get('period') || 30;
+      alg = { SHA256: 'SHA-256', SHA512: 'SHA-512' }[(q.get('algorithm') || '').toUpperCase()] || 'SHA-1';
+    } catch (e) { return null; }
+  }
+  secret = secret.replace(/[\s-]/g, '').replace(/=+$/, '').toUpperCase();
+  if (!/^[A-Z2-7]{8,}$/.test(secret)) return null;
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bity = '';
+  for (const c of secret) bity += A.indexOf(c).toString(2).padStart(5, '0');
+  const klic = new Uint8Array(Math.floor(bity.length / 8)).map((_, i) => parseInt(bity.slice(i * 8, i * 8 + 8), 2));
+  return { klic, digits: Math.min(10, Math.max(6, digits)), period: Math.max(10, period), alg };
+}
+async function totpKod(par, cas) {
+  const citac = Math.floor(cas / 1000 / par.period), b = new DataView(new ArrayBuffer(8));
+  b.setUint32(0, Math.floor(citac / 2 ** 32)); b.setUint32(4, citac >>> 0);
+  const k = await crypto.subtle.importKey('raw', par.klic, { name: 'HMAC', hash: par.alg }, false, ['sign']);
+  const hm = new Uint8Array(await crypto.subtle.sign('HMAC', k, b.buffer)), o = hm[hm.length - 1] & 15;
+  const n = ((hm[o] & 127) << 24 | hm[o + 1] << 16 | hm[o + 2] << 8 | hm[o + 3]) % 10 ** par.digits;
+  return String(n).padStart(par.digits, '0');
+}
+function radekTotp(tajny) {
+  const par = totpParam(tajny);
+  if (!par) return null;
+  const kod = h('span', { class: 'pole-hodnota mono totp-kod' }, '······');
+  const kruh = h('span', { class: 'totp-kruh', 'aria-hidden': 'true' });
+  let aktualni = '';
+  const el = h('div', { class: 'pole' }, h('div', { class: 'pole-label' }, '2FA kód'),
+    h('div', { class: 'pole-radek' }, kod, h('div', { class: 'pole-akce' }, kruh,
+      h('button', { class: 'btn ikonove', 'aria-label': 'Kopírovat 2FA kód', title: 'Kopírovat', onclick: () => kopiruj(aktualni, '2FA kód zkopírován') }, ik('copy')))));
+  const tik = async () => {
+    if (!el.isConnected && aktualni) { clearInterval(t); return; }
+    const ted = Date.now(), zbyva = par.period - (Math.floor(ted / 1000) % par.period);
+    kruh.style.setProperty('--p', String(Math.round(100 * zbyva / par.period)));
+    kruh.textContent = String(zbyva);
+    kruh.classList.toggle('konci', zbyva <= 5);
+    const k = await totpKod(par, ted).catch(() => null);
+    if (k && k !== aktualni) { aktualni = k; kod.textContent = k.slice(0, Math.ceil(k.length / 2)) + ' ' + k.slice(Math.ceil(k.length / 2)); }
+  };
+  const t = setInterval(tik, 1000); tik();
+  return el;
+}
+
+const volbyPole = (d) => ({
+  skryte: Kat.CHRANENE.has(d.kind), url: d.kind === 'url', vice: d.kind === 'secretarea' || d.kind === 'textarea',
+  mono: d.kind === 'password' || d.kind === 'secret'
+});
+
+function presunDialog(p, ids) {
+  ids = ids || [p.id];
+  const d = dialog(h('div', { class: 'dlg-telo' },
+    h('h2', null, 'Přesunout do kategorie'),
+    h('p', { class: 'drobne' }, (p ? `„${p.title}“` : pocetText(ids.length)) + ' – vyplněná pole, která nová kategorie nemá, zůstanou zachovaná jako vlastní pole.'),
+    h('div', { class: 'typy-mrizka' },
+      Kat.seznam().filter((k) => !p || k.id !== p.type).map((k) => h('button', {
+        class: 'typ-volba', onclick: async () => {
+          d.close();
+          ids.forEach((id) => S.trezor.presun(id, k.id));
+          vykresli();
+          await uloz();
+          toast((ids.length > 1 ? pocetText(ids.length) + ' přesunuto' : 'Přesunuto') + ' do kategorie ' + k.nazev);
+        }
+      }, h('span', { class: 'avatar' }, ik(k.ikona)), k.nazev))),
+    h('div', { class: 'akce' }, h('button', { class: 'btn', onclick: () => d.close() }, 'Zrušit'))));
+}
+
+function historieHeselEl(p) {
+  const hist = S.trezor.historieHesel(p.id);
+  if (!hist.length) return null;
+  return h('details', { class: 'rozbal historie-hesel' },
+    h('summary', null, ik('history', 16), ` Předchozí hesla (${hist.length})`),
+    hist.map((x) => h('div', { class: 'historie-radek' },
+      radekPole(x.cas ? 'Používáno do ' + datum(x.cas, true) : 'Starší heslo', x.heslo, { skryte: true, mono: true }),
+      h('button', { class: 'btn male', onclick: async () => {
+        if (!(await potvrd('Vrátit toto heslo?', 'Současné heslo se uloží do historie a toto se znovu stane aktuálním.', 'Vrátit heslo'))) return;
+        p.f.Password = x.heslo; S.trezor.ulozPolozku(p); vykresli(); await uloz(); toast('Heslo vráceno');
+      } }, 'Vrátit'))));
+}
+
+function detailPolozky(id) {
+  const p = S.trezor.polozka(id);
+  if (!p) { S.vybrana = null; return prazdnyDetail(1); }
+  const def = Kat.def(p.type);
+  const pole = Kat.vsechnaPole(def).map((d) => radekPole(d.label, p.f[d.kdbx], volbyPole(d)));
+  return h('article', { class: 'detail' },
+    h('header', { class: 'detail-hlavicka' },
+      h('button', { class: 'btn ikonove zpet', 'aria-label': 'Zpět na seznam', onclick: () => { S.vybrana = null; vykresli(); } }, ik('back')),
+      h('span', { class: 'avatar velky', 'aria-hidden': 'true' }, ik(def.ikona, 26)),
+      h('div', { class: 'detail-nazev' }, h('h2', null, p.title), h('span', { class: 'odznak' }, def.nazev)),
+      h('button', {
+        class: 'btn ikonove hvezda' + (p.fav ? ' zapnuto' : ''), 'aria-label': p.fav ? 'Odebrat z oblíbených' : 'Přidat do oblíbených', title: 'Oblíbené',
+        onclick: async () => { p.fav = !p.fav; S.trezor.ulozPolozku(p); vykresli(); await uloz(); }
+      }, ik('star', 22))),
+    h('div', { class: 'detail-pole' },
+      pole,
+      p.custom.filter((c) => c.name === 'otp').map((c) => radekTotp(c.value)),
+      p.custom.map((c) => radekPole(c.name === 'otp' ? '2FA – tajný klíč' : c.name, c.value, { skryte: c.hidden, mono: c.hidden, vice: c.value.includes('\n') })),
+      radekPole(p.type === 'note' ? 'Text poznámky' : 'Poznámka', p.notes, { vice: true }),
+      p.tags.length ? h('div', { class: 'pole' }, h('div', { class: 'pole-label' }, 'Štítky'),
+        h('div', { class: 'cipy' }, p.tags.map((t) => h('button', { class: 'cip stitek', onclick: () => { S.filtr.stitek = t; S.vybrana = null; vykresli(); } }, '#' + t)))) : null,
+      historieHeselEl(p)),
+    h('footer', { class: 'detail-pata' },
+      h('div', { class: 'drobne' }, `Vytvořeno ${datum(p.created)} · Změněno ${datum(p.modified, true)}` + (p.historyCount ? ` · starší verze: ${p.historyCount}` : '')),
+      h('div', { class: 'akce' },
+        h('button', {
+          class: 'btn nebezpeci', onclick: async () => {
+            if (!(await potvrd('Smazat položku?', `„${p.title}“ přesunu do koše. Odtud ji jde obnovit.`, 'Přesunout do koše', true))) return;
+            S.trezor.smaz(p.id); S.vybrana = null; vykresli(); await uloz(); toast('Přesunuto do koše');
+          }
+        }, ik('trash', 18), 'Smazat'),
+        h('button', { class: 'btn', onclick: () => presunDialog(p) }, ik('move', 18), 'Přesunout'),
+        h('button', { class: 'btn primarni', onclick: () => editor(p) }, ik('edit', 18), 'Upravit'))));
+}
+
+// ---------------- editor položky
+function novaPolozka(typ) {
+  const otevri = (t) => editor({ id: null, type: t, title: '', f: {}, notes: '', tags: S.filtr.stitek ? [S.filtr.stitek] : [], fav: false, custom: [] });
+  if (typ) return otevri(typ);
+  if (S.filtr.typ !== 'vse' && Kat.existuje(S.filtr.typ)) return otevri(S.filtr.typ);
+  const d = dialog(h('div', { class: 'dlg-telo' },
+    h('h2', null, 'Nová položka'),
+    h('div', { class: 'typy-mrizka' },
+      Kat.seznam().map((k) => h('button', { class: 'typ-volba', onclick: () => { d.close(); otevri(k.id); } },
+        h('span', { class: 'avatar' }, ik(k.ikona)), k.nazev))),
+    h('div', { class: 'akce' }, h('button', { class: 'btn', onclick: () => d.close() }, 'Zrušit'))));
+}
+
+let poleCit = 0;
+function polePrvek(d, hodnota) {
+  const id = 'f-' + (++poleCit);
+  const tajne = d.kind === 'password' || d.kind === 'secret';
+  let inp;
+  if (d.kind === 'select') {
+    const opts = d.opts || [];
+    inp = h('select', { class: 'inp', id },
+      h('option', { value: '' }, '—'),
+      opts.map((o) => h('option', { value: o, selected: o === hodnota }, o)));
+    if (hodnota && !opts.includes(hodnota)) inp.append(h('option', { value: hodnota, selected: true }, hodnota));
+  } else if (d.kind === 'secretarea' || d.kind === 'textarea') {
+    inp = h('textarea', { class: 'inp' + (d.kind === 'secretarea' ? ' mono' : ''), id, rows: 3, spellcheck: 'false' }, hodnota || '');
+  } else {
+    inp = h('input', {
+      class: 'inp' + (tajne ? ' mono tajne' : ''), id, value: hodnota || '',
+      // skrytá pole nejsou type=password, aby je správce hesel prohlížeče nenabízel ukládat
+      type: tajne ? 'text' : d.kind === 'url' ? 'url' : d.kind === 'email' ? 'email' : d.kind === 'date' ? 'date' : 'text',
+      inputmode: d.kind === 'number' ? 'numeric' : null,
+      autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', 'data-1p-ignore': true, 'data-lpignore': 'true',
+      spellcheck: 'false'
+    });
+  }
+  inp.dataset.kdbx = d.kdbx;
+  const prvky = [inp];
+  if (tajne) {
+    prvky.push(h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Zobrazit ' + d.label, onclick: () => { inp.classList.toggle('tajne'); } }, ik('eye')));
+  }
+  if (d.kind === 'password') {
+    prvky.push(h('button', {
+      type: 'button', class: 'btn ikonove', 'aria-label': 'Vygenerovat heslo', title: 'Vygenerovat heslo',
+      onclick: async () => { const v = await vyberHeslo(); if (v) { inp.value = v; inp.classList.remove('tajne'); inp.dispatchEvent(new Event('input')); } }
+    }, ik('dice')));
+  }
+  inp.addEventListener('input', () => { const b = inp.closest('.f-pole'); if (b) { b.classList.remove('spatne'); b.querySelector('.f-chyba').textContent = ''; } });
+  return h('div', { class: 'f-pole' },
+    h('label', { for: id }, d.label, d.req ? h('span', { class: 'povinne' }, ' *') : null),
+    h('div', { class: 'f-radek' }, prvky),
+    d.kind === 'password' ? silomer(inp) : null,
+    h('div', { class: 'f-chyba', 'aria-live': 'polite' }));
+}
+
+function editor(puvodni) {
+  const p = kopie(puvodni);
+  const titul = h('input', { class: 'inp', id: 'f-title', value: p.title, autocomplete: 'off', placeholder: 'např. Seznam e-mail, router v obýváku', oninput: () => { const b = titul.closest('.f-pole'); b.classList.remove('spatne'); b.querySelector('.f-chyba').textContent = ''; } });
+  const poleBox = h('div', { class: 'pole-box' });
+  const precti = () => { poleBox.querySelectorAll('[data-kdbx]').forEach((el) => { p.f[el.dataset.kdbx] = el.value; }); };
+  const kresliPole = () => { poleBox.replaceChildren(...Kat.vsechnaPole(Kat.def(p.type)).map((d) => polePrvek(d, p.f[d.kdbx]))); };
+  kresliPole();
+  const katSel = h('select', { class: 'inp', id: 'f-kat', onchange: () => { precti(); p.type = katSel.value; kresliPole(); nadpis.textContent = (p.id ? 'Upravit položku' : 'Nová položka'); } },
+    Kat.seznam().map((k) => h('option', { value: k.id, selected: k.id === p.type }, k.nazev)));
+  const stitky = h('input', { class: 'inp', id: 'f-tags', value: p.tags.join(', '), placeholder: 'např. práce, rodina', autocomplete: 'off', list: 'stitky-list' });
+  const stitkyList = h('datalist', { id: 'stitky-list' }, S.trezor.stitky().map(([t]) => h('option', { value: t })));
+  const pozn = h('textarea', { class: 'inp', id: 'f-notes', rows: p.type === 'note' ? 10 : 3 }, p.notes);
+  const fav = h('input', { type: 'checkbox', id: 'f-fav', checked: p.fav });
+  const vlastni = h('div', { class: 'vlastni' });
+  const pridejVlastni = (c) => {
+    const n = h('input', { class: 'inp', value: c.name, placeholder: 'Název pole', 'aria-label': 'Název pole' });
+    const v = h('input', { class: 'inp' + (c.hidden ? ' mono tajne' : ''), value: c.value, placeholder: 'Hodnota', 'aria-label': 'Hodnota', type: 'text', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', 'data-1p-ignore': true, 'data-lpignore': 'true' });
+    const sk = h('input', { type: 'checkbox', checked: c.hidden, onchange: () => { v.classList.toggle('tajne', sk.checked); v.classList.toggle('mono', sk.checked); } });
+    const radek = h('div', { class: 'vlastni-radek' }, n, v,
+      h('label', { class: 'check male', title: 'Skryté (šifrované) pole' }, sk, 'skryté'),
+      h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Odebrat pole', onclick: () => radek.remove() }, ik('close', 18)));
+    radek._data = () => ({ name: n.value.trim(), value: v.value, hidden: sk.checked });
+    vlastni.append(radek);
+  };
+  p.custom.forEach(pridejVlastni);
+  const chyba = h('p', { class: 'chyba-txt' });
+  const nadpis = h('h2', null, p.id ? 'Upravit položku' : 'Nová položka');
+
+  const form = h('form', {
+    class: 'dlg-telo editor', novalidate: true,
+    onsubmit: async (e) => {
+      e.preventDefault();
+      precti();
+      // kontrola polí: povinná a formát
+      const def = Kat.def(p.type);
+      let prvni = null;
+      const pozor = [];
+      const ukaz = (el, text) => { const b = el.closest('.f-pole'); b.classList.add('spatne'); b.querySelector('.f-chyba').textContent = text; if (!prvni) prvni = el; };
+      if (!titul.value.trim() && p.f.SSID) titul.value = p.f.SSID.trim();
+      if (!titul.value.trim()) ukaz(titul, 'Povinné pole');
+      for (const d of Kat.vsechnaPole(def)) {
+        const el = poleBox.querySelector(`[data-kdbx="${CSS.escape(d.kdbx)}"]`);
+        const r = Kat.over(d, p.f[d.kdbx]);
+        if (r && r.chyba && el) ukaz(el, r.chyba);
+        else if (r && r.pozor) pozor.push(d.label + ': ' + r.pozor);
+      }
+      if (prvni) { chyba.textContent = 'Oprav zvýrazněná pole.'; prvni.focus(); return; }
+      for (const d of Kat.vsechnaPole(def)) if (p.f[d.kdbx] != null) p.f[d.kdbx] = Kat.uprav(d, p.f[d.kdbx]);
+      if (pozor.length) toast(pozor.join(' · '), 'info');
+      p.title = titul.value.trim();
+      p.tags = stitky.value.split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean);
+      p.notes = pozn.value;
+      p.fav = fav.checked;
+      p.custom = Array.from(vlastni.children, (r) => r._data()).filter((c) => c.name);
+      const jmena = p.custom.map((c) => c.name);
+      if (new Set(jmena).size !== jmena.length) { chyba.textContent = 'Vlastní pole musí mít různé názvy.'; return; }
+      const id = S.trezor.ulozPolozku(p);
+      S.vybrana = id;
+      dlg.close();
+      S.sekce = 'trezor';
+      vykresli();
+      await uloz();
+      toast('Uloženo');
+    }
+  },
+  nadpis,
+  h('div', { class: 'f-pole' }, h('label', { for: 'f-title' }, 'Název (k čemu to je)', h('span', { class: 'povinne' }, ' *')), titul, h('div', { class: 'f-chyba', 'aria-live': 'polite' })),
+  h('div', { class: 'f-pole' }, h('label', { for: 'f-kat' }, 'Kategorie'), katSel),
+  poleBox,
+  h('div', { class: 'f-pole' }, h('label', { for: 'f-notes' }, p.type === 'note' ? 'Text poznámky' : 'Poznámka'), pozn),
+  h('div', { class: 'f-pole' }, h('div', { class: 'f-label' }, 'Další pole'), vlastni,
+    h('div', { class: 'akce vlevo' },
+      h('button', { type: 'button', class: 'btn male', onclick: () => pridejVlastni({ name: '', value: '', hidden: false }) }, ik('plus', 16), 'Přidat pole'),
+      h('button', { type: 'button', class: 'btn male', onclick: () => { if (!Array.from(vlastni.children).some((r) => r._data().name === 'otp')) pridejVlastni({ name: 'otp', value: '', hidden: true }); } }, ik('key', 16), 'Přidat 2FA klíč'))),
+  h('div', { class: 'f-pole' }, h('label', { for: 'f-tags' }, 'Štítky (oddělené čárkou)'), stitky, stitkyList),
+  h('label', { class: 'check' }, fav, ' Oblíbená položka'),
+  chyba,
+  h('div', { class: 'akce' },
+    h('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, 'Zrušit'),
+    h('button', { type: 'submit', class: 'btn primarni' }, 'Uložit')));
+  const dlg = dialog(form, { cls: 'siroky' });
+  titul.focus();
+}
+
+// ---------------- generátor
+function genPanel(onPouzij) {
+  const o = S.genVolby;
+  const vystup = h('output', { class: 'gen-vystup mono', 'aria-live': 'polite' });
+  const sila = h('div', { class: 'silomer' }, h('div', { class: 'silomer-pas' }));
+  const silaTxt = h('div', { class: 'silomer-txt' });
+  let aktualni = '';
+  const generuj = () => {
+    const r = G.generuj(o);
+    aktualni = r.text;
+    vystup.textContent = r.text;
+    const hd = G.hodnoceni(r.bity);
+    sila.firstChild.style.width = hd.proc + '%';
+    sila.dataset.tr = hd.tr;
+    silaTxt.textContent = `${hd.txt} · ${Math.round(r.bity)} bitů náhody`;
+  };
+  const volby = h('div', { class: 'gen-volby' });
+  const kresliVolby = () => {
+    volby.replaceChildren();
+    const rez = h('div', { class: 'segment', role: 'radiogroup' },
+      [['heslo', 'Heslo ze znaků'], ['fraze', 'Fráze z českých slov']].map(([v, t]) =>
+        h('button', { type: 'button', role: 'radio', 'aria-checked': String(o.rezim === v), class: o.rezim === v ? 'aktivni' : '', onclick: () => { o.rezim = v; kresliVolby(); generuj(); } }, t)));
+    volby.append(rez);
+    if (o.rezim === 'heslo') {
+      const delkaVal = h('span', { class: 'hodnota' }, o.delka);
+      volby.append(
+        h('label', { class: 'rozsah' }, 'Délka ', delkaVal,
+          h('input', { type: 'range', min: 8, max: 64, value: o.delka, oninput: (e) => { o.delka = +e.target.value; delkaVal.textContent = o.delka; generuj(); } })),
+        ...[['velke', 'Velká písmena A–Z'], ['male', 'Malá písmena a–z'], ['cisla', 'Číslice 0–9'], ['symboly', 'Symboly !#$…'], ['bezZamenitelnych', 'Bez zaměnitelných znaků (0/O, 1/l)']].map(([k, t]) =>
+          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: o[k], onchange: (e) => { o[k] = e.target.checked; generuj(); } }), ' ' + t)));
+    } else {
+      const slovVal = h('span', { class: 'hodnota' }, o.slov);
+      volby.append(
+        h('label', { class: 'rozsah' }, 'Počet slov ', slovVal,
+          h('input', { type: 'range', min: 3, max: 10, value: o.slov, oninput: (e) => { o.slov = +e.target.value; slovVal.textContent = o.slov; generuj(); } })),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: o.velkaPismena, onchange: (e) => { o.velkaPismena = e.target.checked; generuj(); } }), ' Velké první písmeno'),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: o.cislo, onchange: (e) => { o.cislo = e.target.checked; generuj(); } }), ' Přidat číslici'),
+        h('label', { class: 'rozsah' }, 'Oddělovač ',
+          h('select', { class: 'inp male', onchange: (e) => { o.oddelovac = e.target.value; generuj(); } },
+            [['-', 'pomlčka -'], ['.', 'tečka .'], ['_', 'podtržítko _'], [' ', 'mezera'], ['', 'nic']].map(([v, t]) => h('option', { value: v, selected: o.oddelovac === v }, t)))));
+    }
+  };
+  kresliVolby();
+  generuj();
+  return h('div', { class: 'generator' },
+    vystup, sila, silaTxt,
+    h('div', { class: 'akce' },
+      h('button', { type: 'button', class: 'btn', onclick: () => { generuj(); protoc(vystup, aktualni); } }, ik('refresh', 18), 'Znovu'),
+      smiKopirovatHesla() ? h('button', { type: 'button', class: 'btn', onclick: () => kopiruj(aktualni, 'Heslo zkopírováno') }, ik('copy', 18), 'Kopírovat') : null,
+      onPouzij ? h('button', { type: 'button', class: 'btn primarni', onclick: () => onPouzij(aktualni) }, ik('check', 18), 'Použít') : null),
+    volby);
+}
+
+function vyberHeslo() {
+  return new Promise((res) => {
+    let v = null;
+    const d = dialog(h('div', { class: 'dlg-telo' }, h('h2', null, 'Generátor hesel'),
+      genPanel((x) => { v = x; d.close(); }),
+      h('div', { class: 'akce' }, h('button', { class: 'btn', onclick: () => d.close() }, 'Zrušit'))), { onclose: () => res(v) });
+  });
+}
+
+function sekceGenerator() {
+  return h('div', { class: 'obsah jeden-sloupec' }, h('section', { class: 'karta' },
+    h('h1', null, 'Generátor hesel'),
+    h('p', { class: 'drobne' }, 'Hesla vznikají kryptograficky bezpečnou náhodou přímo v zařízení.'),
+    genPanel(null)));
+}

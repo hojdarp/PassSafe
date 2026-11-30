@@ -52,7 +52,7 @@ Aplikace je připravená jako PWA bez cizích serverů (manifest, ikony, `soukro
 | `js/disk.js`, `oauth.html` | přihlášení Google a Google Disk |
 | `js/bio.js` | odemykání otiskem (WebAuthn PRF) |
 | `js/generator.js` | generátor hesel |
-| `js/app.js`, `css/app.css` | rozhraní a vzhled |
+| `js/app/*.js`, `css/app.css` | rozhraní a vzhled (jádro, synchronizace, úvod, hlavní obrazovka, položka, nastavení, start) |
 | `lib/` | kdbxweb 2.1.1 (MIT), hash-wasm 4.13 Argon2 (MIT) |
 
 ## Bezpečnost
