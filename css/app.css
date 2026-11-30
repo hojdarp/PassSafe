@@ -339,3 +339,4 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .btn[disabled] { opacity: .35; cursor: default; }
 .uvod-karta .btn.velke { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .stranka { max-width: 760px; margin: 0 auto; padding: 24px 16px; }
+.tajne { -webkit-text-security: disc; text-security: disc; }

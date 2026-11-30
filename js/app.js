@@ -103,7 +103,7 @@
   function zeptejHeslo(nadpis, text) {
     return new Promise((res) => {
       let hodnota = null;
-      const inp = h('input', { type: 'password', class: 'inp', autocomplete: 'current-password', 'aria-label': 'Heslo' });
+      const inp = h('input', { type: 'password', class: 'inp', autocomplete: 'off', 'aria-label': 'Heslo' });
       const d = dialog(h('form', { class: 'dlg-telo', onsubmit: (e) => { e.preventDefault(); hodnota = inp.value; d.close(); } },
         h('h2', null, nadpis),
         text ? h('p', null, text) : null,
@@ -607,7 +607,7 @@
   async function obrazovkaZamceno(zprava) {
     const ulozeny = await U.nactiTrezor();
     if (!ulozeny) return obrazovkaUvod();
-    const inp = h('input', { type: 'password', class: 'inp', id: 'hlavni-heslo', autocomplete: 'current-password', placeholder: 'Hlavní heslo', 'aria-label': 'Hlavní heslo', required: true });
+    const inp = h('input', { type: 'password', class: 'inp', id: 'hlavni-heslo', autocomplete: 'off', placeholder: 'Hlavní heslo', 'aria-label': 'Hlavní heslo', required: true });
     const chyba = h('p', { class: 'chyba-txt' });
     const btn = h('button', { type: 'submit', class: 'btn primarni velke' }, 'Odemknout');
     const form = h('form', {
@@ -958,22 +958,23 @@
       inp = h('textarea', { class: 'inp' + (d.kind === 'secretarea' ? ' mono' : ''), id, rows: 3, spellcheck: 'false' }, hodnota || '');
     } else {
       inp = h('input', {
-        class: 'inp' + (tajne ? ' mono' : ''), id, value: hodnota || '',
-        type: tajne ? 'password' : d.kind === 'url' ? 'url' : d.kind === 'email' ? 'email' : d.kind === 'date' ? 'date' : 'text',
+        class: 'inp' + (tajne ? ' mono tajne' : ''), id, value: hodnota || '',
+        // skrytá pole nejsou type=password, aby je správce hesel prohlížeče nenabízel ukládat
+        type: tajne ? 'text' : d.kind === 'url' ? 'url' : d.kind === 'email' ? 'email' : d.kind === 'date' ? 'date' : 'text',
         inputmode: d.kind === 'number' ? 'numeric' : null,
-        autocomplete: d.kind === 'password' ? 'new-password' : d.autocomplete || 'off',
+        autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', 'data-1p-ignore': true, 'data-lpignore': 'true',
         spellcheck: 'false'
       });
     }
     inp.dataset.kdbx = d.kdbx;
     const prvky = [inp];
     if (tajne) {
-      prvky.push(h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Zobrazit ' + d.label, onclick: () => { inp.type = inp.type === 'password' ? 'text' : 'password'; } }, ik('eye')));
+      prvky.push(h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Zobrazit ' + d.label, onclick: () => { inp.classList.toggle('tajne'); } }, ik('eye')));
     }
     if (d.kind === 'password') {
       prvky.push(h('button', {
         type: 'button', class: 'btn ikonove', 'aria-label': 'Vygenerovat heslo', title: 'Vygenerovat heslo',
-        onclick: async () => { const v = await vyberHeslo(); if (v) { inp.value = v; inp.type = 'text'; inp.dispatchEvent(new Event('input')); } }
+        onclick: async () => { const v = await vyberHeslo(); if (v) { inp.value = v; inp.classList.remove('tajne'); inp.dispatchEvent(new Event('input')); } }
       }, ik('dice')));
     }
     return h('div', { class: 'f-pole' },
@@ -998,8 +999,8 @@
     const vlastni = h('div', { class: 'vlastni' });
     const pridejVlastni = (c) => {
       const n = h('input', { class: 'inp', value: c.name, placeholder: 'Název pole', 'aria-label': 'Název pole' });
-      const v = h('input', { class: 'inp' + (c.hidden ? ' mono' : ''), value: c.value, placeholder: 'Hodnota', 'aria-label': 'Hodnota', type: c.hidden ? 'password' : 'text', autocomplete: 'off' });
-      const sk = h('input', { type: 'checkbox', checked: c.hidden, onchange: () => { v.type = sk.checked ? 'password' : 'text'; } });
+      const v = h('input', { class: 'inp' + (c.hidden ? ' mono tajne' : ''), value: c.value, placeholder: 'Hodnota', 'aria-label': 'Hodnota', type: 'text', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', 'data-1p-ignore': true, 'data-lpignore': 'true' });
+      const sk = h('input', { type: 'checkbox', checked: c.hidden, onchange: () => { v.classList.toggle('tajne', sk.checked); v.classList.toggle('mono', sk.checked); } });
       const radek = h('div', { class: 'vlastni-radek' }, n, v,
         h('label', { class: 'check male', title: 'Skryté (šifrované) pole' }, sk, 'skryté'),
         h('button', { type: 'button', class: 'btn ikonove', 'aria-label': 'Odebrat pole', onclick: () => radek.remove() }, ik('close', 18)));
