@@ -891,13 +891,14 @@
 
   function jdi(sekce) {
     S.sekce = sekce;
+    if (sekce === 'nastaveni') S.nastSekce = null;
     S.vybrana = null;
     vykresli();
     window.scrollTo(0, 0);
   }
 
   // ---------------- navigace Zpět / Nahoru (napojeno na historii prohlížeče → funguje i systémové Zpět)
-  const navKlic = () => JSON.stringify([S.sekce, S.filtr.typ, S.filtr.stitek, S.filtr.fav, S.filtr.problem, S.vybrana]);
+  const navKlic = () => JSON.stringify([S.sekce, S.filtr.typ, S.filtr.stitek, S.filtr.fav, S.filtr.problem, S.vybrana, S.sekce === 'nastaveni' ? S.nastSekce || null : null]);
   function navZapis() {
     const k = navKlic();
     if (S.navObnova) { S.navObnova = false; S.navKlic = k; return; }
@@ -910,8 +911,8 @@
     if (!S.trezor || !e.state || !e.state.nav) return;
     if (document.querySelector('dialog[open]')) document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     try {
-      const [sekce, typ, stitek, fav, problem, vybrana] = JSON.parse(e.state.nav);
-      S.sekce = sekce; Object.assign(S.filtr, { typ, stitek, fav, problem });
+      const [sekce, typ, stitek, fav, problem, vybrana, nastSekce] = JSON.parse(e.state.nav);
+      S.sekce = sekce; S.nastSekce = nastSekce || null; Object.assign(S.filtr, { typ, stitek, fav, problem });
       S.vybrana = vybrana && S.trezor.polozka(vybrana) ? vybrana : null;
     } catch (_) { return; }
     S.navHloubka = e.state.hl || 0; S.navObnova = true;
@@ -1100,7 +1101,7 @@
       h('section', { class: 'karta' }, h('h2', null, 'Synchronizace a zálohy'),
         h('div', { class: 'prehled-sync' }, ik('cloud', 20), h('span', null, syncTxt)),
         h('p', { class: 'drobne' }, 'Uloženo v tomto zařízení ' + (S.ulozeno ? datum(S.ulozeno, true) : 'při posledním odemčení') + '. Zálohu .kdbx stáhneš v Nastavení → Zálohy.'),
-        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn male', onclick: () => jdi('nastaveni') }, ik('gear', 16), 'Nastavení synchronizace a záloh')))
+        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn male', onclick: () => { jdi('nastaveni'); S.nastSekce = 'sync'; vykresli(); } }, ik('gear', 16), 'Nastavení synchronizace a záloh')))
     );
   }
 
@@ -1845,35 +1846,36 @@
         onclick: async () => { await zmen('motiv', v); vykresli(); }
       }, t)));
 
-    return h('div', { class: 'obsah jeden-sloupec' },
-      h('section', { class: 'karta' }, h('h1', null, 'Nastavení'),
-        h('h2', null, 'Vzhled'),
+    const SEKCE = {
+      vzhled: () => [h('section', { class: 'karta' },
+        h('h2', null, 'Barvy a režim'),
         h('div', { class: 'f-label' }, 'Režim'), rezim,
         h('div', { class: 'f-label' }, 'Tmavé téma'), vyberTema('d'),
         h('div', { class: 'f-label' }, 'Světlé téma'), vyberTema('s'),
         h('p', { class: 'drobne' }, 'V režimu „Podle zařízení“ se téma přepne samo podle toho, jestli má zařízení zapnutý tmavý vzhled.'),
         h('div', { class: 'nast-radek' }, h('span', null, 'Živý vzhled (sklo, záře, animace)'), prepinac(n.efekty !== false, (v) => zmen('efekty', v), 'Živý vzhled')),
         h('div', { class: 'nast-radek' }, h('span', null, 'Obrázky na pozadí'), prepinac(n.pozadi !== false, (v) => zmen('pozadi', v), 'Obrázky na pozadí')),
-        vyberPozadi()),
+        vyberPozadi())],
 
-      h('section', { class: 'karta' }, h('h2', null, 'Zabezpečení'),
+      zabezpeceni: () => [h('section', { class: 'karta' }, h('h2', null, 'Odemykání a zamykání'),
         radekOtisk(),
         vyber('zamekMin', [[1, '1 minuta'], [5, '5 minut'], [15, '15 minut'], [30, '30 minut'], [0, 'Nikdy']], 'Zamknout po nečinnosti'),
         h('div', { class: 'nast-radek' }, h('span', null, 'Zamknout hned při přepnutí do jiného okna'), prepinac(!!n.zamykatHned, (v) => zmen('zamykatHned', v), 'Zamknout hned při přepnutí do jiného okna')),
         h('p', { class: 'drobne' }, 'Vypnuto: trezor se zamkne až po nastavené době nečinnosti, i když mezitím přepneš do jiného okna nebo aplikace. Heslo nebo otisk se pak chce jen při spuštění a po nečinnosti.'),
+        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zmenaHesla }, ik('key', 18), 'Změnit hlavní heslo'))),
+      h('section', { class: 'karta' }, h('h2', null, 'Schránka'),
         h('div', { class: 'nast-radek' }, h('span', null, 'Kopírování hesel do schránky'), prepinac(smiKopirovatHesla(), async (v, el) => {
           if (v && !(await doporuceniSchranky())) { el.checked = false; return; }
           await zmen('kopirovatHesla', v);
           toast(v ? 'Kopírování hesel povoleno' : 'Kopírování hesel vypnuto');
         }, 'Kopírování hesel do schránky')),
         h('p', { class: 'drobne' }, 'Týká se hesel, PINů, čísel karet a dalších skrytých polí. Jméno, e-mail nebo adresu jde kopírovat vždy.'),
-        vyber('schrankaS', [[15, '15 s'], [30, '30 s'], [60, '60 s'], [0, 'Nemazat']], 'Smazat schránku po'),
-        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zmenaHesla }, ik('key', 18), 'Změnit hlavní heslo'))),
+        vyber('schrankaS', [[15, '15 s'], [30, '30 s'], [60, '60 s'], [0, 'Nemazat']], 'Smazat schránku po'))],
 
-      kartaDisk(),
-      kartaKategorie(),
+      sync: () => [kartaDisk()],
+      kategorie: () => [kartaKategorie()],
 
-      h('section', { class: 'karta' }, h('h2', null, 'Zálohy'),
+      zalohy: () => [h('section', { class: 'karta' }, h('h2', null, 'Zálohy'),
         h('p', { class: 'drobne' }, 'Všechny zálohy jsou zašifrované hlavním heslem a otevřou se i v KeePassu.'),
         h('h3', null, 'Soubor na PC (automaticky)'), souborStav, souborAkce,
         h('h3', null, 'Ruční záloha a obnova'),
@@ -1881,14 +1883,14 @@
           h('button', { class: 'btn', onclick: exportuj }, ik('download', 18), 'Stáhnout zálohu .kdbx'),
           h('button', { class: 'btn', onclick: historieVerzi }, ik('history', 18), 'Historie verzí'),
           h('button', { class: 'btn', onclick: () => importInp.click() }, ik('upload', 18), 'Otevřít soubor .kdbx…'), importInp),
-        h('h3', null, 'Import z jiného správce hesel'),
-        h('p', { class: 'drobne' }, 'Načte soubory CSV (aWallet, Chrome, Bitwarden, LastPass, KeePass…). U každého sloupce si vybereš, kam patří. Položky se přidají k současnému trezoru.'),
-        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: () => csvInp.click() }, ik('upload', 18), 'Importovat z CSV…'), csvInp),
         h('h3', null, 'Záchranný list'),
         h('p', { class: 'drobne' }, 'Vytiskni list, rukou na něj napiš hlavní heslo a ulož ho doma.'),
         h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zachrannyList }, ik('print', 18), 'Vytisknout záchranný list'))),
+      h('section', { class: 'karta' }, h('h2', null, 'Import z jiného správce hesel'),
+        h('p', { class: 'drobne' }, 'Načte soubory CSV (aWallet, Chrome, Bitwarden, LastPass, KeePass…). U každého sloupce si vybereš, kam patří. Položky se přidají k současnému trezoru.'),
+        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: () => csvInp.click() }, ik('upload', 18), 'Importovat z CSV…'), csvInp))],
 
-      h('section', { class: 'karta' }, h('h2', null, 'Tento trezor'),
+      trezor: () => [h('section', { class: 'karta' }, h('h2', null, 'Tento trezor'),
         h('p', { class: 'drobne' }, `Formát KDBX ${S.trezor.db.header.versionMajor}.${S.trezor.db.header.versionMinor} · ${pocetText(S.trezor.polozky(false).length)} · PassSAFE ${VERZE} · `,
           h('a', { href: 'soukromi.html', target: '_blank', rel: 'noopener' }, 'Zásady ochrany soukromí')),
         h('div', { class: 'akce vlevo' },
@@ -1898,7 +1900,37 @@
             if (!(await overHeslo(heslo))) { toast('Špatné heslo', 'chyba'); return; }
             await S.ukladani;
             await U.smazVse(); S.trezor = null; S.sync = {}; S.syncStav = null; obrazovkaUvod(); toast('Trezor smazán z tohoto zařízení');
-          } }, 'Smazat trezor z tohoto zařízení'))));
+          } }, 'Smazat trezor z tohoto zařízení')))]
+    };
+
+    const zamek = n.zamekMin ? `zámek po ${n.zamekMin} min` : 'bez automatického zámku';
+    const syncTxt = syncZapnuto() ? 'Google Disk zapnutý' : 'jen v tomto zařízení';
+    const OBLASTI = [
+      ['vzhled', 'Vzhled', 'tema_auto', 'Režim, barevná témata, živý vzhled, obrázek na pozadí', { auto: 'Podle zařízení', light: 'Světlý', dark: 'Tmavý' }[n.motiv] || ''],
+      ['zabezpeceni', 'Zabezpečení', 'shield', 'Otisk prstu, automatické zamykání, schránka, hlavní heslo', zamek],
+      ['sync', 'Synchronizace', 'sync', 'Google Disk, účet a ruční synchronizace', syncTxt],
+      ['kategorie', 'Kategorie', 'folder', 'Úprava, přidání a řazení kategorií a jejich polí', Kat.seznam().length + ' kategorií'],
+      ['zalohy', 'Zálohy a import', 'download', 'Soubor na PC, stažení zálohy, historie verzí, záchranný list, import z CSV', ''],
+      ['trezor', 'O trezoru', 'lock', 'Informace o trezoru, soukromí, smazání z tohoto zařízení', 'PassSAFE ' + VERZE]
+    ];
+    const akt = OBLASTI.find((o) => o[0] === S.nastSekce);
+    if (!akt) {
+      return h('div', { class: 'obsah jeden-sloupec' },
+        h('h1', { class: 'nast-titulek' }, 'Nastavení'),
+        h('div', { class: 'nast-oblasti' }, OBLASTI.map(([id, t, ikona, popis, stav]) => h('button', { class: 'nast-oblast', onclick: () => { S.nastSekce = id; vykresli(); window.scrollTo(0, 0); } },
+          h('span', { class: 'avatar' }, ik(ikona, 22)),
+          h('span', { class: 'nast-oblast-text' }, h('b', null, t), h('span', null, popis), stav ? h('small', null, stav) : null),
+          ik('next', 18)))));
+    }
+    return h('div', { class: 'obsah jeden-sloupec' },
+      h('div', { class: 'nast-drobecky' },
+        h('button', { class: 'odkaz', onclick: () => { S.nastSekce = null; vykresli(); } }, 'Nastavení'), h('span', null, '›'), h('b', null, akt[1])),
+      h('div', { class: 'nast-zalozky', role: 'tablist', 'aria-label': 'Oblasti nastavení' }, OBLASTI.map(([id, t, ikona]) => h('button', {
+        class: 'nast-zalozka' + (id === akt[0] ? ' aktivni' : ''), role: 'tab', 'aria-selected': String(id === akt[0]),
+        onclick: () => { S.nastSekce = id; vykresli(); }
+      }, ik(ikona, 16), t))),
+      h('h1', { class: 'nast-titulek' }, akt[1]),
+      SEKCE[akt[0]]());
   }
 
   // ------------------------------------------------------------ klávesy
