@@ -141,6 +141,7 @@
     const tema = tmavy ? 'd-' + temaPro('d', n) : 's-' + temaPro('s', n);
     document.documentElement.setAttribute('data-tema', tema);
     const t = TEMATA[tema[0]].find((x) => x[0] === tema.slice(2));
+    if (n.efekty !== false) document.documentElement.dataset.efekty = 'zive'; else delete document.documentElement.dataset.efekty;
     document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.setAttribute('content', t ? t[2] : (tmavy ? '#0e0e10' : '#f4f4f5')));
     pozadi();
   }
@@ -181,11 +182,34 @@
         h('small', null, 'Kliknutím přepneš na ' + REZIM_NAZEV[dalsi])));
   }
 
+  // Pozadí: vestavěná nebo vlastní (uložené jen v tomto zařízení jako data URL)
+  const POZADI = [['puvodni', 'Kód', 'img/pozadi.jpg', 'img/nahled-puvodni.jpg'], ['serverovna', 'Serverovna', 'img/pozadi-serverovna.jpg', 'img/nahled-serverovna.jpg']];
+  function urlPozadi() {
+    const v = (S.nastaveni && S.nastaveni.pozadiVolba) || 'puvodni';
+    if (v === 'vlastni' && S.vlastniPozadi) return S.vlastniPozadi;
+    const z = POZADI.find((x) => x[0] === v) || POZADI[0];
+    return new URL(z[2], location.href).href;
+  }
+  // zmenší obrázek na max. 1920 px a uloží jako JPEG (kvůli místu v zařízení)
+  async function nactiVlastniPozadi(soubor) {
+    if (!/^image\/(jpeg|png|webp)$/.test(soubor.type)) throw new Error('Podporované formáty jsou JPG, PNG a WebP.');
+    if (soubor.size > 15 * 1024 * 1024) throw new Error('Obrázek je větší než 15 MB.');
+    const bmp = await createImageBitmap(soubor);
+    const k = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return { url: c.toDataURL('image/jpeg', 0.82), sirka: bmp.width, vyska: bmp.height };
+  }
+
   let pozadiMod = '';
   function pozadi(mod) {
     if (mod !== undefined) pozadiMod = mod;
     const el = $('#pozadi');
-    if (el) el.dataset.mod = S.nastaveni && S.nastaveni.pozadi === false ? '' : pozadiMod;
+    if (el) {
+      el.dataset.mod = S.nastaveni && S.nastaveni.pozadi === false ? '' : pozadiMod;
+      el.style.setProperty('--foto', 'url("' + urlPozadi() + '")');
+    }
   }
 
   // ------------------------------------------------------------ schránka
@@ -1682,7 +1706,7 @@
 
   function sekceNastaveni() {
     const n = S.nastaveni;
-    const zmen = async (k, v) => { n[k] = v; if (k === 'motiv' || k === 'temaD' || k === 'temaS' || k === 'pozadi') pouzijMotiv(); if (k === 'zamekMin') restartZamku(); await U.ulozNastaveni(n); };
+    const zmen = async (k, v) => { n[k] = v; if (['motiv', 'temaD', 'temaS', 'pozadi', 'pozadiVolba', 'efekty'].includes(k)) pouzijMotiv(); if (k === 'zamekMin') restartZamku(); await U.ulozNastaveni(n); };
     const vyber = (k, moznosti, label) => h('label', { class: 'nast-radek' }, h('span', null, label),
       h('select', { class: 'inp male', onchange: (e) => zmen(k, isNaN(+e.target.value) ? e.target.value : +e.target.value) },
         moznosti.map(([v, t]) => h('option', { value: v, selected: n[k] === v }, t))));
@@ -1711,6 +1735,33 @@
     const importInp = h('input', { type: 'file', accept: '.kdbx', hidden: true, onchange: () => importuj(importInp.files[0], false) });
     const csvInp = h('input', { type: 'file', accept: '.csv,text/csv', multiple: true, hidden: true, onchange: () => { importCSV(Array.from(csvInp.files)); csvInp.value = ''; } });
 
+    const vlastniInp = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, onchange: async () => {
+      const f = vlastniInp.files[0]; vlastniInp.value = '';
+      if (!f) return;
+      try {
+        const r = await nactiVlastniPozadi(f);
+        S.vlastniPozadi = r.url;
+        await U.nastavHodnotu('pozadiVlastni', r.url);
+        await zmen('pozadiVolba', 'vlastni');
+        toast(r.sirka < 1280 ? `Pozadí nastaveno, ale má jen ${r.sirka}×${r.vyska} px – může být rozmazané` : 'Vlastní pozadí nastaveno');
+        vykresli();
+      } catch (e) { toast(e.message || 'Obrázek se nepodařilo načíst', 'chyba'); }
+    } });
+    const vyberPozadi = () => {
+      const akt = n.pozadiVolba || 'puvodni';
+      const volba = (id, txt, nahled) => h('button', {
+        class: 'schema pozadi-volba' + (akt === id ? ' aktivni' : ''), role: 'radio', 'aria-checked': String(akt === id),
+        onclick: async () => { if (id === 'vlastni' && !S.vlastniPozadi) { vlastniInp.click(); return; } await zmen('pozadiVolba', id); vykresli(); }
+      }, h('span', { class: 'pozadi-nahled', style: nahled ? 'background-image:url("' + nahled + '")' : '' }, nahled ? null : ik('upload', 20)), txt);
+      return h('div', null,
+        h('div', { class: 'f-label' }, 'Obrázek na pozadí'),
+        h('div', { class: 'schemata', role: 'radiogroup', 'aria-label': 'Obrázek na pozadí' },
+          POZADI.map(([id, t, , nahled]) => volba(id, t, nahled)),
+          volba('vlastni', 'Vlastní', S.vlastniPozadi || null)),
+        h('div', { class: 'akce vlevo' }, h('button', { class: 'btn male', onclick: () => vlastniInp.click() }, ik('upload', 16), S.vlastniPozadi ? 'Nahrát jiný vlastní obrázek…' : 'Nahrát vlastní obrázek…'), vlastniInp,
+          S.vlastniPozadi ? h('button', { class: 'btn male', onclick: async () => { S.vlastniPozadi = null; await U.nastavHodnotu('pozadiVlastni', null); if (n.pozadiVolba === 'vlastni') await zmen('pozadiVolba', 'puvodni'); vykresli(); } }, 'Odebrat vlastní') : null),
+        h('p', { class: 'drobne' }, 'Vlastní obrázek: JPG, PNG nebo WebP do 15 MB. Ideální je 1920 × 1080 px (na šířku, pro PC) nebo 1080 × 1920 px (na výšku, pro mobil). Tmavší obrázek bez textu vypadá nejlíp. Uloží se zmenšený jen v tomto zařízení, do trezoru ani na Disk se neposílá.'));
+    };
     const vyberTema = (r) => {
       const k = r === 'd' ? 'temaD' : 'temaS', akt = temaPro(r, n);
       return h('div', { class: 'schemata', role: 'radiogroup', 'aria-label': r === 'd' ? 'Tmavé téma' : 'Světlé téma' },
@@ -1733,7 +1784,9 @@
         h('div', { class: 'f-label' }, 'Tmavé téma'), vyberTema('d'),
         h('div', { class: 'f-label' }, 'Světlé téma'), vyberTema('s'),
         h('p', { class: 'drobne' }, 'V režimu „Podle zařízení“ se téma přepne samo podle toho, jestli má zařízení zapnutý tmavý vzhled.'),
-        h('div', { class: 'nast-radek' }, h('span', null, 'Obrázky na pozadí'), prepinac(n.pozadi !== false, (v) => zmen('pozadi', v), 'Obrázky na pozadí'))),
+        h('div', { class: 'nast-radek' }, h('span', null, 'Živý vzhled (sklo, záře, animace)'), prepinac(n.efekty !== false, (v) => zmen('efekty', v), 'Živý vzhled')),
+        h('div', { class: 'nast-radek' }, h('span', null, 'Obrázky na pozadí'), prepinac(n.pozadi !== false, (v) => zmen('pozadi', v), 'Obrázky na pozadí')),
+        vyberPozadi()),
 
       h('section', { class: 'karta' }, h('h2', null, 'Zabezpečení'),
         radekOtisk(),
@@ -1790,6 +1843,7 @@
   // ------------------------------------------------------------ start
   async function start() {
     S.nastaveni = await U.nastaveni();
+    try { S.vlastniPozadi = await U.hodnota('pozadiVlastni'); } catch (e) { S.vlastniPozadi = null; }
     if (!CFG.googleClientId && S.nastaveni.googleClientId) CFG.googleClientId = S.nastaveni.googleClientId;
     S.sync = await U.syncStav();
     if (S.sync.url || (S.sync.verze && !S.sync.zapnuto)) { S.sync = {}; await U.ulozSyncStav({}); } // staré údaje z verze 1.1

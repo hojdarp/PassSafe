@@ -52,7 +52,7 @@
     },
 
     async nastaveni() {
-      return Object.assign({ zamekMin: 5, zamekPriSkryti: true, schrankaS: 30, kopirovatHesla: false, motiv: 'auto', temaD: 'grafit', temaS: 'grafit', pozadi: true }, (await get('nastaveni')) || {});
+      return Object.assign({ zamekMin: 5, zamekPriSkryti: true, schrankaS: 30, kopirovatHesla: false, motiv: 'auto', temaD: 'grafit', temaS: 'grafit', efekty: true, pozadiVolba: 'puvodni', pozadi: true }, (await get('nastaveni')) || {});
     },
     async ulozNastaveni(n) { await set('nastaveni', n); },
 

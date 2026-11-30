@@ -40,10 +40,11 @@
 
 /* obrázek na pozadí (přihlášení: fotka 55 %, seznam: kresba TOP SECRET 30 %, jinde fotka 15 %) */
 #pozadi { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: center / cover no-repeat; opacity: 0; transition: opacity .3s; }
-#pozadi[data-mod="prihlaseni"] { background-image: url(../img/pozadi.jpg); opacity: calc(.55 * var(--pozadi-sila)); }
+#pozadi[data-mod="prihlaseni"] { background-image: var(--foto, url(../img/pozadi.jpg)); opacity: calc(.55 * var(--pozadi-sila)); }
 #pozadi[data-mod="seznam"] { background-image: url(../img/topsecret.svg); background-size: cover; opacity: calc(.12 * var(--pozadi-sila) + .07 * (1 - var(--pozadi-sila))); }
 @media (min-width: 900px) { #pozadi[data-mod="seznam"] { background-size: auto 100%; background-position: center; } }
-#pozadi[data-mod="jine"] { background-image: url(../img/pozadi.jpg); opacity: calc(.15 * var(--pozadi-sila)); }
+#pozadi[data-mod="jine"] { background-image: var(--foto, url(../img/pozadi.jpg)); opacity: calc(.15 * var(--pozadi-sila)); }
+:root[data-efekty="zive"] #pozadi[data-mod="jine"] { opacity: calc(.28 * var(--pozadi-sila)); }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -445,3 +446,4 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 :root[data-efekty="zive"] .avatar { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 26%, var(--panel-2)), var(--panel-2)); color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { :root[data-efekty="zive"] *, :root[data-efekty="zive"] body::before { animation: none !important; } }
 .prehled-banner { grid-column: 1 / -1; }
+.pozadi-nahled { width: 100%; max-width: 96px; height: 54px; border-radius: 8px; background: var(--panel) center / cover no-repeat; border: 1px solid var(--line); display: grid; place-items: center; color: var(--text-2); }
