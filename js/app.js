@@ -6,7 +6,7 @@
   const Trezor = window.PS_Trezor;
   const U = window.PS_Uloziste;
   const G = window.PS_Generator;
-  const VERZE = '1.0.0';
+  const VERZE = '1.1.0';
 
   // ------------------------------------------------------------ stav
   const S = {
@@ -145,6 +145,11 @@
 
   async function zamkni(zprava) {
     await S.ukladani.catch(() => {});
+    if (backend()) {
+      const st = await U.syncStav();
+      if (st.spinavy) await Promise.race([synchronizuj({ tiche: true }), new Promise((r) => setTimeout(r, 4000))]).catch(() => {});
+    }
+    clearTimeout(syncTimer);
     clearTimeout(zamekTimer);
     S.trezor = null;
     S.vybrana = null;
@@ -154,7 +159,8 @@
   }
 
   // ------------------------------------------------------------ ukládání
-  function uloz() {
+  function uloz(zeSync) {
+    if (!zeSync) S.zmeny = (S.zmeny || 0) + 1;
     S.ukladani = S.ukladani.catch(() => {}).then(async () => {
       nastavStav('uklada');
       const bytes = await S.trezor.uloz();
@@ -163,6 +169,11 @@
       let soubor = false;
       try { soubor = await U.zapisDoSouboru(bytes); } catch (e) { console.warn(e); }
       nastavStav(soubor ? 'soubor' : 'ok');
+      if (!zeSync && backend()) {
+        const st = await U.syncStav();
+        if (!st.spinavy) await U.ulozSyncStav(Object.assign(st, { spinavy: true }));
+        naplanujSync();
+      }
     }).catch((e) => {
       console.error(e);
       nastavStav('chyba');
@@ -184,6 +195,160 @@
     el.className = 'stav ' + st;
   }
 
+
+  // ------------------------------------------------------------ synchronizace přes NAS (WebDAV)
+  let syncTimer = null, syncBezi = null;
+
+  function backend() {
+    const u = S.trezor && S.trezor.syncUdaje();
+    return u && u.url ? window.PS_WebDav.vytvor(u) : null;
+  }
+
+  function naplanujSync(ms) {
+    clearTimeout(syncTimer);
+    if (backend()) syncTimer = setTimeout(() => synchronizuj().catch(() => {}), ms == null ? 1500 : ms);
+  }
+
+  function stavSync(st, text) {
+    S.syncStav = { st, text };
+    document.querySelectorAll('[data-sync]').forEach((el) => {
+      el.dataset.sync = st;
+      el.title = text;
+      const t = el.querySelector('.sync-txt');
+      if (t) t.textContent = text;
+    });
+  }
+
+  function volba(nadpis, text, moznosti) {
+    return new Promise((res) => {
+      let v = null;
+      const d = dialog(h('div', { class: 'dlg-telo' },
+        h('h2', null, nadpis), h('p', null, text),
+        h('div', { class: 'akce svisle' }, moznosti.map(([k, t, cls]) =>
+          h('button', { class: 'btn ' + (cls || ''), onclick: () => { v = k; d.close(); } }, t)))), { onclose: () => res(v) });
+    });
+  }
+
+  async function sloucVzdalene(trezor, bytes, b, verze, tiche, prvni) {
+    let heslo = null;
+    for (;;) {
+      try {
+        await trezor.slouc(bytes, heslo);
+        if (heslo != null) toast('Převzato nové hlavní heslo z jiného zařízení');
+        return 'slouceno';
+      } catch (e) {
+        if (tiche) throw new Error('ZRUSENO');
+        if (e.message === 'SPATNE_HESLO' && prvni && heslo == null) e.message = 'JINY_TREZOR';
+        if (e.message === 'SPATNE_HESLO') {
+          heslo = await zeptejHeslo('Trezor na NAS má jiné heslo', heslo == null
+            ? 'Hlavní heslo bylo asi změněno na jiném zařízení. Zadej ho a převezmu ho i tady.'
+            : 'Heslo nesouhlasí, zkus to znovu.');
+          if (heslo == null) throw new Error('ZRUSENO');
+          continue;
+        }
+        if (e.message === 'JINY_TREZOR') {
+          const v = await volba('Na NAS je jiný trezor', prvni
+            ? 'Na NAS už je uložený trezor, který nejde sloučit s tímto (jiný trezor nebo jiné hlavní heslo). Co s ním?'
+            : 'Soubor na NAS patří k jinému trezoru, takže se nedá sloučit. Co s ním?', [
+            ['nas', 'Použít trezor z NAS (tento zůstane v historii verzí)', 'primarni'],
+            ['tento', 'Přepsat NAS tímto trezorem', 'nebezpeci'],
+            [null, 'Zrušit']]);
+          if (v === 'tento') return 'prepsat';
+          if (v !== 'nas') throw new Error('ZRUSENO');
+          let t = null;
+          for (let h0 = null; !t;) {
+            h0 = await zeptejHeslo('Heslo trezoru z NAS', 'Zadej hlavní heslo trezoru, který je na NAS.');
+            if (h0 == null) throw new Error('ZRUSENO');
+            try { t = await Trezor.otevri(bytes, h0); } catch (x) { toast('Špatné heslo', 'chyba'); }
+          }
+          if (!t.syncUdaje()) t.nastavSyncUdaje(trezor.syncUdaje());
+          S.trezor = t; S.vybrana = null;
+          return 'nahrazeno';
+        }
+        throw e;
+      }
+    }
+  }
+
+  function synchronizuj(o) {
+    o = o || {};
+    if (syncBezi) return syncBezi;
+    syncBezi = (async () => {
+      const b = backend();
+      if (!b || !S.trezor) return;
+      let trezor = S.trezor;
+      stavSync('bezi', 'Synchronizuji s NAS…');
+      try {
+        await S.ukladani;
+        for (let pokus = 0; pokus < 4; pokus++) {
+          const st = await U.syncStav();
+          const vzdal = await b.stav();
+          const zmenyPred = S.zmeny || 0;
+          let nahrat = false, ocekavana = null;
+          if (!vzdal) { nahrat = true; ocekavana = null; }
+          else if (vzdal.verze === st.verze) {
+            if (!st.spinavy) { await U.ulozSyncStav(Object.assign(st, { cas: Date.now() })); break; }
+            nahrat = true; ocekavana = vzdal.verze;
+          } else {
+            const d = await b.stahni();
+            const vysledek = await sloucVzdalene(trezor, d.bytes, b, d.verze, o.tiche, !st.verze);
+            if (vysledek === 'nahrazeno') {
+              trezor = S.trezor;
+              await uloz(true);
+              await U.ulozSyncStav({ verze: d.verze, spinavy: false, cas: Date.now() });
+              vykresli();
+              break;
+            }
+            if (S.trezor !== trezor) return;
+            await uloz(true);
+            await U.ulozSyncStav(Object.assign(st, { spinavy: true }));
+            nahrat = true; ocekavana = d.verze;
+            if (!document.querySelector('dialog[open]')) vykresli();
+          }
+          if (nahrat) {
+            try {
+              const r = await b.nahraj(await trezor.uloz(), ocekavana);
+              const zmeneno = (S.zmeny || 0) !== zmenyPred;
+              await U.ulozSyncStav({ verze: r.verze, spinavy: zmeneno, cas: Date.now() });
+              if (zmeneno) naplanujSync(500);
+            } catch (e) {
+              if (e.message === 'KONFLIKT') continue;
+              throw e;
+            }
+          }
+          break;
+        }
+        await U.oznacZalohu();
+        stavSync('ok', 'Synchronizováno ' + new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }));
+        if (o.rucne) toast('Synchronizováno s NAS');
+      } catch (e) {
+        console.warn('sync', e);
+        const txt = {
+          NEDOSTUPNE: 'NAS nedostupný – změny počkají (je zapnutý Tailscale?)',
+          PRIHLASENI: 'NAS odmítl jméno nebo heslo',
+          SLOZKA: 'Složka na NAS neexistuje',
+          ZRUSENO: 'Synchronizace přerušena'
+        }[e.message] || ('Chyba synchronizace: ' + e.message);
+        stavSync(e.message === 'NEDOSTUPNE' ? 'offline' : 'chyba', txt);
+        if (o.rucne) toast(txt, 'chyba');
+      } finally {
+        syncBezi = null;
+      }
+    })();
+    return syncBezi;
+  }
+
+  function syncTlacitko(cls) {
+    if (!backend()) return null;
+    const st = S.syncStav || { st: 'nic', text: 'Synchronizace s NAS' };
+    return h('button', { class: 'sync-btn ' + (cls || ''), 'data-sync': st.st, title: st.text, 'aria-label': 'Synchronizovat s NAS', onclick: () => synchronizuj({ rucne: true }) },
+      h('span', { class: 'sync-ik', 'aria-hidden': 'true' }, '⇅'), h('span', { class: 'sync-txt' }, st.text));
+  }
+
+  setInterval(() => { if (S.trezor && !document.hidden) naplanujSync(0); }, 3 * 60000);
+  window.addEventListener('online', () => naplanujSync(500));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) naplanujSync(500); });
+
   // ------------------------------------------------------------ úvodní obrazovky
   function obal(...deti) {
     app.replaceChildren(h('main', { class: 'uvod' },
@@ -198,6 +363,7 @@
     obal(
       h('p', { class: 'podnadpis' }, 'Osobní šifrovaný trezor hesel. Data se šifrují jen v tomto zařízení.'),
       h('button', { class: 'btn primarni velke', onclick: obrazovkaVytvor }, 'Vytvořit nový trezor'),
+      h('button', { class: 'btn velke', onclick: otevriZNas }, 'Otevřít trezor z NAS'),
       h('button', { class: 'btn velke', onclick: () => souborInp.click() }, 'Otevřít existující soubor .kdbx'),
       souborInp,
       h('p', { class: 'drobne' }, 'Soubor je ve formátu KeePass (KDBX4), otevřeš ho i v KeePassXC nebo KeePassDX.')
@@ -323,6 +489,7 @@
       if (st === 'prompt') toast('Propojený soubor zálohy potřebuje znovu povolit v Nastavení', 'info');
     }).catch(() => {});
     vykresli();
+    if (backend()) synchronizuj();
   }
 
   const NAV = [
@@ -353,6 +520,7 @@
       }),
       h('button', { class: 'nav-pol male' + (S.sekce === 'kos' ? ' aktivni' : ''), onclick: () => jdi('kos') }, ikona('🗑️'), 'Koš'),
       h('div', { class: 'bocni-pata' },
+        syncTlacitko(),
         h('span', { id: 'stav-ulozeni', class: 'stav' }),
         h('button', { class: 'btn male', onclick: () => zamkni() }, ikona('🔒'), 'Zamknout'))
     );
@@ -418,6 +586,7 @@
       h('header', { class: 'hlavicka' },
         h('div', { class: 'hlavicka-radek' }, hledani,
           h('button', { class: 'btn primarni pc-jen', 'aria-label': 'Přidat položku', onclick: () => novaPolozka() }, '+ Nová'),
+          syncTlacitko('mobil-jen ikonove'),
           h('button', { class: 'btn ikonove mobil-jen', 'aria-label': 'Zamknout', onclick: () => zamkni() }, ikona('🔒'))),
         cipy, stitkyEl,
         h('div', { class: 'radek-info' }, h('span', { id: 'pocet-vysledku' }, pocetText(vysledky.length)), razeni)),
@@ -784,6 +953,7 @@
         try { await Trezor.otevri(await S.trezor.uloz(), a.value); } catch (err) { chyba.textContent = 'Současné heslo nesouhlasí.'; return; }
         if (b.value.length < 10) { chyba.textContent = 'Nové heslo musí mít alespoň 10 znaků.'; return; }
         if (b.value !== c.value) { chyba.textContent = 'Nová hesla se neshodují.'; return; }
+        if (backend()) await synchronizuj().catch(() => {});
         await S.trezor.zmenHeslo(b.value);
         await uloz();
         d.close();
@@ -820,6 +990,95 @@
     const konec = () => { document.body.classList.remove('tisk'); list.remove(); window.removeEventListener('afterprint', konec); };
     window.addEventListener('afterprint', konec);
     window.print();
+  }
+
+
+  function vychoziUrlNas() { return location.origin + '/dav/PassSAFE/PassSAFE.kdbx'; }
+
+  function formularNas(udaje, sHlavnim) {
+    const url = h('input', { class: 'inp', id: 'nas-url', type: 'url', value: (udaje && udaje.url) || vychoziUrlNas(), spellcheck: 'false' });
+    const uz = h('input', { class: 'inp', id: 'nas-uz', value: (udaje && udaje.uzivatel) || '', autocomplete: 'username', spellcheck: 'false' });
+    const he = h('input', { class: 'inp', id: 'nas-he', type: 'password', value: (udaje && udaje.heslo) || '', autocomplete: 'off' });
+    const hl = sHlavnim ? h('input', { class: 'inp', id: 'nas-hlavni', type: 'password', autocomplete: 'current-password' }) : null;
+    return {
+      prvky: [
+        h('label', { for: 'nas-url' }, 'Adresa souboru na NAS (WebDAV)'), url,
+        h('label', { for: 'nas-uz' }, 'Uživatel NAS'), uz,
+        h('label', { for: 'nas-he' }, 'Heslo uživatele NAS'), he,
+        sHlavnim ? h('label', { for: 'nas-hlavni' }, 'Hlavní heslo trezoru') : null, hl],
+      hodnoty: () => ({ url: url.value.trim(), uzivatel: uz.value.trim(), heslo: he.value, hlavni: hl ? hl.value : null })
+    };
+  }
+
+  function chybaNas(e) {
+    return { NEDOSTUPNE: 'NAS není dostupný. Je zapnutý Tailscale?', PRIHLASENI: 'NAS odmítl jméno nebo heslo.', SPATNE_HESLO: 'Špatné hlavní heslo.', NENI_KDBX: 'Soubor na NAS není trezor KeePass.' }[e.message] || e.message;
+  }
+
+  function otevriZNas() {
+    const f = formularNas(null, true);
+    const chyba = h('p', { class: 'chyba-txt' });
+    const btn = h('button', { type: 'submit', class: 'btn primarni' }, 'Otevřít');
+    const d = dialog(h('form', {
+      class: 'dlg-telo', onsubmit: async (e) => {
+        e.preventDefault();
+        const v = f.hodnoty();
+        chyba.textContent = ''; btn.disabled = true; btn.textContent = 'Stahuji…';
+        try {
+          const b = window.PS_WebDav.vytvor(v);
+          const z = await b.stahni();
+          if (!z) throw new Error('Na této adrese zatím žádný trezor není. Vytvoř nový trezor a v Nastavení zapni synchronizaci.');
+          const t = await Trezor.otevri(z.bytes, v.hlavni);
+          const puv = t.syncUdaje();
+          const nove = { url: v.url, uzivatel: v.uzivatel, heslo: v.heslo };
+          const zmena = JSON.stringify(puv) !== JSON.stringify(nove);
+          if (zmena) t.nastavSyncUdaje(nove);
+          S.trezor = t;
+          await uloz(true);
+          await U.ulozSyncStav({ verze: z.verze, spinavy: zmena, cas: Date.now() });
+          d.close();
+          toast('Trezor stažen z NAS');
+          spustTrezor();
+        } catch (err) {
+          chyba.textContent = chybaNas(err);
+          btn.disabled = false; btn.textContent = 'Otevřít';
+        }
+      }
+    }, h('h2', null, 'Otevřít trezor z NAS'),
+    h('p', { class: 'drobne' }, 'Stáhne zašifrovaný trezor z NAS a zapne synchronizaci v tomto zařízení.'),
+    f.prvky, chyba,
+    h('div', { class: 'akce' }, h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Zrušit'), btn)), { cls: 'siroky' });
+  }
+
+  function kartaSync() {
+    const u = S.trezor.syncUdaje();
+    const f = formularNas(u, false);
+    const stavEl = h('div', { class: 'drobne' }, u ? (S.syncStav ? S.syncStav.text : 'Zapnuto') : 'Vypnuto – trezor je jen v tomto zařízení.');
+    U.syncStav().then((st) => { if (u && st.cas) stavEl.textContent = (S.syncStav ? S.syncStav.text + ' · ' : '') + 'poslední synchronizace ' + datum(st.cas, true) + (st.spinavy ? ' · změny čekají na odeslání' : ''); });
+    const chyba = h('p', { class: 'chyba-txt' });
+    const form = h('form', {
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const v = f.hodnoty();
+        chyba.textContent = '';
+        if (!/^(https:\/\/|http:\/\/localhost[:/])/.test(v.url)) { chyba.textContent = 'Adresa musí začínat https://'; return; }
+        try { await window.PS_WebDav.vytvor(v).stav(); } catch (err) { chyba.textContent = chybaNas(err); return; }
+        S.trezor.nastavSyncUdaje({ url: v.url, uzivatel: v.uzivatel, heslo: v.heslo });
+        if (!u) await U.ulozSyncStav({ spinavy: true });
+        await uloz();
+        await synchronizuj({ rucne: true });
+        vykresli();
+      }
+    }, f.prvky, chyba,
+    h('div', { class: 'akce vlevo' },
+      h('button', { type: 'submit', class: 'btn primarni' }, u ? 'Uložit a synchronizovat' : 'Zapnout synchronizaci'),
+      u ? h('button', { type: 'button', class: 'btn', onclick: () => synchronizuj({ rucne: true }).then(vykresli) }, 'Synchronizovat teď') : null,
+      u ? h('button', { type: 'button', class: 'btn nebezpeci', onclick: async () => {
+        if (!(await potvrd('Vypnout synchronizaci?', 'Trezor zůstane v tomto zařízení i na NAS, jen se přestanou synchronizovat.', 'Vypnout'))) return;
+        S.trezor.nastavSyncUdaje(null); await U.ulozSyncStav({}); await uloz(true); S.syncStav = null; vykresli();
+      } }, 'Vypnout') : null));
+    return h('section', { class: 'karta' }, h('h2', null, 'Synchronizace přes NAS'),
+      h('p', { class: 'drobne' }, 'Zašifrovaný trezor se ukládá na NAS (WebDAV) a odtud ho Cloud Sync zrcadlí na Google Disk. Údaje k NAS jsou uložené šifrovaně uvnitř trezoru.'),
+      stavEl, form);
   }
 
   function sekceNastaveni() {
@@ -861,6 +1120,8 @@
           h('input', { type: 'checkbox', checked: n.zamekPriSkryti, onchange: (e) => zmen('zamekPriSkryti', e.target.checked) })),
         volba('schrankaS', [[15, '15 s'], [30, '30 s'], [60, '60 s'], [0, 'Nemazat']], 'Smazat schránku po'),
         h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zmenaHesla }, 'Změnit hlavní heslo'))),
+
+      kartaSync(),
 
       h('section', { class: 'karta' }, h('h2', null, 'Zálohy'),
         h('p', { class: 'drobne' }, 'Všechny zálohy jsou zašifrované hlavním heslem a otevřou se i v KeePassu.'),

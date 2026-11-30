@@ -282,3 +282,18 @@ pre.pole-hodnota { white-space: pre-wrap; margin: 0; font: inherit; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .editor > .akce { position: sticky; bottom: -20px; background: var(--panel); margin: 16px -20px -20px; padding: 12px 20px 20px; border-top: 1px solid var(--line); }
+
+/* synchronizace */
+.sync-btn {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--text-2); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer; text-align: left;
+}
+.sync-btn .sync-ik { font-size: 15px; font-weight: 700; }
+.sync-btn[data-sync="ok"] .sync-ik { color: var(--ok); }
+.sync-btn[data-sync="bezi"] .sync-ik { color: var(--accent); animation: tocit 1s linear infinite; }
+.sync-btn[data-sync="offline"] .sync-ik { color: var(--warn); }
+.sync-btn[data-sync="chyba"] .sync-ik { color: var(--danger); }
+.sync-btn.ikonove { border-color: transparent; background: transparent; min-width: 36px; min-height: 36px; justify-content: center; padding: 4px; }
+.sync-btn.ikonove .sync-txt { display: none; }
+@keyframes tocit { to { transform: rotate(360deg); } }
+.akce.svisle { flex-direction: column; align-items: stretch; }

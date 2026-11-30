@@ -48,13 +48,16 @@
     async historie() { return (await get('historie')) || []; },
 
     async smazVse() {
-      await del('trezor'); await del('historie'); await del('soubor'); await del('posledniZaloha');
+      await del('trezor'); await del('historie'); await del('soubor'); await del('posledniZaloha'); await del('sync');
     },
 
     async nastaveni() {
       return Object.assign({ zamekMin: 5, zamekPriSkryti: true, schrankaS: 30, motiv: 'auto' }, (await get('nastaveni')) || {});
     },
     async ulozNastaveni(n) { await set('nastaveni', n); },
+
+    async syncStav() { return (await get('sync')) || {}; },
+    async ulozSyncStav(o) { await set('sync', o); },
 
     async posledniZaloha() { return (await get('posledniZaloha')) || 0; },
     async oznacZalohu() { await set('posledniZaloha', Date.now()); },

@@ -20,6 +20,11 @@ Na Android a pro synchronizaci přes Google Disk je potřeba HTTPS adresa (GitHu
 - Zálohy: stažení .kdbx, automatický zápis do propojeného souboru na PC, obnova z historie, import .kdbx.
 - Tisk záchranného listu. Režim podle systému (světlý/tmavý), tyrkysový akcent. Funguje offline.
 
+## Synchronizace (fáze 2)
+Zašifrovaný trezor se synchronizuje přes NAS (WebDAV za Tailscale). Synology Cloud Sync ho zrcadlí na Google Disk.
+Změny ze dvou zařízení se slučují (KDBX merge: novější úprava vyhrává, starší jde do historie položky, mazání se přenáší).
+Bez spojení se změny ukládají v zařízení a odešlou se později. Údaje k NAS jsou uložené šifrovaně uvnitř trezoru.
+
 ## Struktura
 | Soubor | Účel |
 | --- | --- |
@@ -27,6 +32,7 @@ Na Android a pro synchronizaci přes Google Disk je potřeba HTTPS adresa (GitHu
 | `js/typy.js` | šablony typů položek a jejich polí |
 | `js/trezor.js` | KDBX4 soubor, šifrování, převod položek |
 | `js/uloziste.js` | IndexedDB, historie verzí, propojený soubor |
+| `js/webdav.js` | synchronizace se souborem na NAS (WebDAV, ETag) |
 | `js/generator.js` | generátor hesel a frází |
 | `js/app.js` | uživatelské rozhraní |
 | `css/app.css` | vzhled |

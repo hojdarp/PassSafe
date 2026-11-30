@@ -64,6 +64,36 @@
 
     async uloz() { return this.db.save(); }
 
+    // údaje pro synchronizaci (adresa a přihlášení k NAS) – uložené šifrovaně uvnitř trezoru
+    syncUdaje() {
+      const v = this.db.meta.customData && this.db.meta.customData.get('PassSAFE.sync');
+      try { return v && v.value ? JSON.parse(v.value) : null; } catch (e) { return null; }
+    }
+    nastavSyncUdaje(o) {
+      if (!this.db.meta.customData) this.db.meta.customData = new Map();
+      if (o) this.db.meta.customData.set('PassSAFE.sync', { value: JSON.stringify(o), lastModified: new Date() });
+      else this.db.meta.customData.delete('PassSAFE.sync');
+    }
+
+    // sloučí vzdálenou verzi souboru do tohoto trezoru; heslo jen když je na serveru jiné
+    async slouc(bytes, heslo) {
+      const cred = heslo != null ? new K.Credentials(PV(heslo)) : this.db.credentials;
+      let remote;
+      try {
+        remote = await K.Kdbx.load(bytes, cred);
+      } catch (e) {
+        if (e && e.code === K.Consts.ErrorCodes.InvalidKey) throw new Error('SPATNE_HESLO');
+        throw e;
+      }
+      try {
+        this.db.merge(remote);
+      } catch (e) {
+        if (e && e.code === K.Consts.ErrorCodes.MergeError) throw new Error('JINY_TREZOR');
+        throw e;
+      }
+      if (heslo != null) { this.db.credentials = cred; nastavKdf(this.db); }
+    }
+
     async zmenHeslo(noveHeslo) {
       await this.db.credentials.setPassword(PV(noveHeslo));
       nastavKdf(this.db);
