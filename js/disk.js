@@ -92,7 +92,7 @@
       await U.nastavHodnotu('gtoken', token);
       return true;
     } catch (e) {
-      throw new Error(['ZAMITNUTO', 'CHYBI_OPRAVNENI', 'VYPRSELO'].includes(e.code) ? e.code : 'Google přihlášení selhalo: ' + (e.message || e.code || 'neznámá chyba'));
+      throw new Error(['ZAMITNUTO', 'CHYBI_OPRAVNENI', 'VYPRSELO'].includes(e.code) ? e.code : L('Google přihlášení selhalo: ') + (e.message || e.code || L('neznámá chyba')));
     }
   }
 

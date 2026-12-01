@@ -10,11 +10,11 @@ const G = window.PS_Generator;
 const Disk = window.PS_Disk;
 const Bio = window.PS_Bio;
 const CFG = window.PS_CONFIG || (window.PS_CONFIG = {});
-const VERZE = '2.6.6';
+const VERZE = '2.6.7';
 
 const TEMATA = {
-  d: [['grafit', 'Grafit', '#0e0e10', '#18181b', '#e4e4e7'], ['pulnoc', 'Půlnoc', '#0a1020', '#111a2e', '#60a5fa'], ['les', 'Les', '#0b130f', '#122019', '#4ade80'], ['lilek', 'Lilek', '#120e1a', '#1b1527', '#c4a5fb'], ['jantar', 'Jantar', '#14110d', '#1e1a14', '#fbbf24']],
-  s: [['grafit', 'Grafit', '#f4f4f5', '#ffffff', '#27272a'], ['obloha', 'Obloha', '#eaf1fb', '#ffffff', '#1d4ed8'], ['mentol', 'Mentol', '#e8f4ef', '#ffffff', '#0f766e'], ['levandule', 'Levandule', '#f1edf9', '#ffffff', '#6d28d9'], ['pisek', 'Písek', '#f6f0e6', '#fffdf9', '#b45309']],
+  d: [['grafit', L('Grafit'), '#0e0e10', '#18181b', '#e4e4e7'], ['pulnoc', L('Půlnoc'), '#0a1020', '#111a2e', '#60a5fa'], ['les', L('Les'), '#0b130f', '#122019', '#4ade80'], ['lilek', L('Lilek'), '#120e1a', '#1b1527', '#c4a5fb'], ['jantar', L('Jantar'), '#14110d', '#1e1a14', '#fbbf24']],
+  s: [['grafit', L('Grafit'), '#f4f4f5', '#ffffff', '#27272a'], ['obloha', L('Obloha'), '#eaf1fb', '#ffffff', '#1d4ed8'], ['mentol', L('Mentol'), '#e8f4ef', '#ffffff', '#0f766e'], ['levandule', L('Levandule'), '#f1edf9', '#ffffff', '#6d28d9'], ['pisek', L('Písek'), '#f6f0e6', '#fffdf9', '#b45309']],
 };
 const STARA_SCHEMATA = { tyrkys: ['les', 'mentol'], modra: ['pulnoc', 'obloha'], fialova: ['lilek', 'levandule'], oranzova: ['jantar', 'pisek'], zelena: ['les', 'mentol'] };
 
@@ -73,9 +73,9 @@ function datum(ms, sCasem) {
   const d = new Date(ms);
   const o = { day: 'numeric', month: 'numeric', year: 'numeric' };
   if (sCasem) Object.assign(o, { hour: '2-digit', minute: '2-digit' });
-  return d.toLocaleString('cs-CZ', o);
+  return d.toLocaleString(PS_Jazyk.locale, o);
 }
-const cas = (ms) => new Date(ms || Date.now()).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+const cas = (ms) => new Date(ms || Date.now()).toLocaleTimeString(PS_Jazyk.locale, { hour: '2-digit', minute: '2-digit' });
 
 function dialog(obsah, opt) {
   opt = opt || {};
@@ -105,12 +105,12 @@ function nahradSelect(sel) {
   tl.addEventListener('click', () => {
     popis();
     const d = dialog(h('div', { class: 'dlg-telo' },
-      h('h2', null, sel.getAttribute('aria-label') || 'Vyber'),
+      h('h2', null, sel.getAttribute('aria-label') || L('Vyber')),
       h('div', { class: 'vyber-seznam', role: 'listbox' }, Array.from(sel.options).filter((o) => !o.hidden).map((o) => h('button', {
         type: 'button', class: 'vyber-moznost' + (o.selected ? ' aktivni' : ''), role: 'option', 'aria-selected': String(o.selected), disabled: o.disabled,
         onclick: () => { d.close(); if (sel.value !== o.value) { sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); sel.dispatchEvent(new Event('input', { bubbles: true })); } popis(); }
       }, o.textContent, o.selected ? ik('check', 18) : null))),
-      h('div', { class: 'akce' }, h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Zrušit'))));
+      h('div', { class: 'akce' }, h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, L('Zrušit')))));
     const a = d.querySelector('.vyber-moznost.aktivni'); if (a) a.focus();
   });
   sel.after(tl);
@@ -125,8 +125,8 @@ function potvrd(nadpis, text, tlacitko, nebezpecne) {
       h('h2', null, nadpis),
       h('p', null, text),
       h('div', { class: 'akce' },
-        h('button', { class: 'btn', onclick: () => d.close() }, 'Zrušit'),
-        h('button', { class: 'btn ' + (nebezpecne ? 'nebezpeci' : 'primarni'), onclick: () => { ok = true; d.close(); } }, tlacitko || 'Potvrdit'))
+        h('button', { class: 'btn', onclick: () => d.close() }, L('Zrušit')),
+        h('button', { class: 'btn ' + (nebezpecne ? 'nebezpeci' : 'primarni'), onclick: () => { ok = true; d.close(); } }, tlacitko || L('Potvrdit')))
     ), { onclose: () => res(ok) });
   });
 }
@@ -134,14 +134,14 @@ function potvrd(nadpis, text, tlacitko, nebezpecne) {
 function zeptejHeslo(nadpis, text) {
   return new Promise((res) => {
     let hodnota = null;
-    const inp = h('input', { type: 'password', class: 'inp', autocomplete: 'off', 'aria-label': 'Heslo' });
+    const inp = h('input', { type: 'password', class: 'inp', autocomplete: 'off', 'aria-label': L('Heslo') });
     const d = dialog(h('form', { class: 'dlg-telo', onsubmit: (e) => { e.preventDefault(); hodnota = inp.value; d.close(); } },
       h('h2', null, nadpis),
       text ? h('p', null, text) : null,
       inp,
       h('div', { class: 'akce' },
-        h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Zrušit'),
-        h('button', { type: 'submit', class: 'btn primarni' }, 'Pokračovat'))
+        h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, L('Zrušit')),
+        h('button', { type: 'submit', class: 'btn primarni' }, L('Pokračovat')))
     ), { onclose: () => res(hodnota) });
     inp.focus();
   });
@@ -187,8 +187,8 @@ function temaPro(r, n) {
 }
 
 // Přepínač tématu AUTO → SVĚTLÉ → TMAVÉ (jedno kulaté tlačítko s nápovědou, jako na webu ProfiZ).
-const REZIM_NAZEV = { auto: 'AUTO', light: 'SVĚTLÉ', dark: 'TMAVÉ' };
-const REZIM_TIP = { auto: 'barevné téma nastavené automaticky podle tvého zařízení', light: 'barevné téma nastaveno na SVĚTLÉ', dark: 'barevné téma nastaveno na TMAVÉ' };
+const REZIM_NAZEV = { auto: 'AUTO', light: L('SVĚTLÉ'), dark: L('TMAVÉ') };
+const REZIM_TIP = { auto: L('barevné téma nastavené automaticky podle tvého zařízení'), light: L('barevné téma nastaveno na SVĚTLÉ'), dark: L('barevné téma nastaveno na TMAVÉ') };
 const REZIM_PORADI = ['auto', 'light', 'dark'];
 function prepinacTematu(cls) {
   const m = (S.nastaveni && S.nastaveni.motiv) || 'auto';
@@ -201,31 +201,31 @@ function prepinacTematu(cls) {
   };
   return h('div', { class: 'tema-obal ' + (cls || ''), onmouseenter: umisti, onfocusin: umisti },
     h('button', {
-      class: 'tema-tl', 'aria-label': 'Barevné téma: ' + REZIM_NAZEV[m] + '. Kliknutím přepneš na ' + REZIM_NAZEV[dalsi],
+      class: 'tema-tl', 'aria-label': L('Barevné téma: ') + REZIM_NAZEV[m] + L('. Kliknutím přepneš na ') + REZIM_NAZEV[dalsi],
       onclick: async () => {
         S.nastaveni.motiv = dalsi; pouzijMotiv(); await U.ulozNastaveni(S.nastaveni);
         vykresli();
-        if (!matchMedia('(hover: hover)').matches) toast(REZIM_NAZEV[dalsi] + ' – ' + REZIM_TIP[dalsi]);
+        if (!matchMedia('(hover: hover)').matches) toast(REZIM_NAZEV[dalsi] + L(' – ') + REZIM_TIP[dalsi]);
       }
     }, ik('tema_' + m, 20), m === 'auto' ? h('span', { class: 'tema-odznak', 'aria-hidden': 'true' }, 'A') : null),
-    h('div', { class: 'tema-tip', role: 'tooltip' }, h('b', null, REZIM_NAZEV[m]), ' – ' + REZIM_TIP[m],
-      h('small', null, 'Kliknutím přepneš na ' + REZIM_NAZEV[dalsi])));
+    h('div', { class: 'tema-tip', role: 'tooltip' }, h('b', null, REZIM_NAZEV[m]), L(' – ') + REZIM_TIP[m],
+      h('small', null, L('Kliknutím přepneš na ') + REZIM_NAZEV[dalsi])));
 }
 
 // Pozadí: vestavěná nebo vlastní (uložené jen v tomto zařízení jako data URL)
-const POZADI = [['puvodni', 'Kód', 'img/pozadi.jpg', 'img/pozadi/kod-n.jpg'],
-  ['serverovna', 'Serverovna', 'img/pozadi/serverovna.jpg', 'img/pozadi/serverovna-n.jpg'],
-  ['obvody', 'Obvody', 'img/pozadi/obvody.jpg', 'img/pozadi/obvody-n.jpg'],
-  ['hexy', 'Hexagony', 'img/pozadi/hexy.jpg', 'img/pozadi/hexy-n.jpg'],
-  ['matrix', 'Matrix', 'img/pozadi/matrix.jpg', 'img/pozadi/matrix-n.jpg'],
-  ['konstelace', 'Konstelace', 'img/pozadi/konstelace.jpg', 'img/pozadi/konstelace-n.jpg'],
-  ['vlny', 'Vlny', 'img/pozadi/vlny.jpg', 'img/pozadi/vlny-n.jpg'],
-  ['horizont', 'Horizont', 'img/pozadi/horizont.jpg', 'img/pozadi/horizont-n.jpg'],
-  ['topografie', 'Topografie', 'img/pozadi/topografie.jpg', 'img/pozadi/topografie-n.jpg'],
-  ['tunel', 'Datový tunel', 'img/pozadi/tunel.jpg', 'img/pozadi/tunel-n.jpg'],
-  ['bokeh', 'Bokeh', 'img/pozadi/bokeh.jpg', 'img/pozadi/bokeh-n.jpg'],
-  ['krystal', 'Krystal', 'img/pozadi/krystal.jpg', 'img/pozadi/krystal-n.jpg'],
-  ['topsecret', 'Top secret', 'img/topsecret.svg', 'img/topsecret.svg']];
+const POZADI = [['puvodni', L('Kód'), 'img/pozadi.jpg', 'img/pozadi/kod-n.jpg'],
+  ['serverovna', L('Serverovna'), 'img/pozadi/serverovna.jpg', 'img/pozadi/serverovna-n.jpg'],
+  ['obvody', L('Obvody'), 'img/pozadi/obvody.jpg', 'img/pozadi/obvody-n.jpg'],
+  ['hexy', L('Hexagony'), 'img/pozadi/hexy.jpg', 'img/pozadi/hexy-n.jpg'],
+  ['matrix', L('Matrix'), 'img/pozadi/matrix.jpg', 'img/pozadi/matrix-n.jpg'],
+  ['konstelace', L('Konstelace'), 'img/pozadi/konstelace.jpg', 'img/pozadi/konstelace-n.jpg'],
+  ['vlny', L('Vlny'), 'img/pozadi/vlny.jpg', 'img/pozadi/vlny-n.jpg'],
+  ['horizont', L('Horizont'), 'img/pozadi/horizont.jpg', 'img/pozadi/horizont-n.jpg'],
+  ['topografie', L('Topografie'), 'img/pozadi/topografie.jpg', 'img/pozadi/topografie-n.jpg'],
+  ['tunel', L('Datový tunel'), 'img/pozadi/tunel.jpg', 'img/pozadi/tunel-n.jpg'],
+  ['bokeh', L('Bokeh'), 'img/pozadi/bokeh.jpg', 'img/pozadi/bokeh-n.jpg'],
+  ['krystal', L('Krystal'), 'img/pozadi/krystal.jpg', 'img/pozadi/krystal-n.jpg'],
+  ['topsecret', L('Top secret'), 'img/topsecret.svg', 'img/topsecret.svg']];
 function urlPozadi() {
   const v = (S.nastaveni && S.nastaveni.pozadiVolba) || 'puvodni';
   if (v === 'vlastni' && S.vlastniPozadi) return S.vlastniPozadi;
@@ -234,8 +234,8 @@ function urlPozadi() {
 }
 // zmenší obrázek na max. 1920 px a uloží jako JPEG (kvůli místu v zařízení)
 async function nactiVlastniPozadi(soubor) {
-  if (!/^image\/(jpeg|png|webp)$/.test(soubor.type)) throw new Error('Podporované formáty jsou JPG, PNG a WebP.');
-  if (soubor.size > 15 * 1024 * 1024) throw new Error('Obrázek je větší než 15 MB.');
+  if (!/^image\/(jpeg|png|webp)$/.test(soubor.type)) throw new Error(L('Podporované formáty jsou JPG, PNG a WebP.'));
+  if (soubor.size > 15 * 1024 * 1024) throw new Error(L('Obrázek je větší než 15 MB.'));
   const bmp = await createImageBitmap(soubor);
   const k = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
@@ -296,12 +296,12 @@ async function kopiruj(text, co) {
   try {
     await navigator.clipboard.writeText(text);
   } catch (e) {
-    toast('Kopírování se nepodařilo', 'chyba');
+    toast(L('Kopírování se nepodařilo'), 'chyba');
     return;
   }
   animujKopirovani(tl, S.nastaveni.schrankaS);
   const s = S.nastaveni.schrankaS;
-  toast((co || 'Zkopírováno') + (s ? ` – schránku smažu za ${s} s` : ''));
+  toast((co || L('Zkopírováno')) + (s ? L(' – schránku smažu za {0} s', s) : ''));
   clearTimeout(schrankaTimer);
   if (s) schrankaTimer = setTimeout(vymazSchranku, s * 1000);
 }
@@ -317,16 +317,16 @@ function doporuceniSchranky() {
   return new Promise((res) => {
     let ok = false;
     const d = dialog(h('div', { class: 'dlg-telo' },
-      h('h2', null, 'Povolit kopírování hesel?'),
-      h('p', null, 'PassSAFE po zkopírování schránku sám smaže (dobu nastavíš níže v „Smazat schránku po“). Slabé místo ale může být systém:'),
+      h('h2', null, L('Povolit kopírování hesel?')),
+      h('p', null, L('PassSAFE po zkopírování schránku sám smaže (dobu nastavíš níže v „Smazat schránku po“). Slabé místo ale může být systém:')),
       h('ul', { class: 'doporuceni' },
-        h('li', null, h('b', null, 'Historie schránky (Win+V)'), ' si nechá kopii hesla, i když ji PassSAFE ze schránky smaže. Prohlížeč tomu neumí zabránit.'),
-        h('li', null, h('b', null, 'Synchronizace schránky'), ' mezi zařízeními (Windows, Phone Link, klávesnice v telefonu) může heslo poslat i jinam.')),
-      h('p', null, h('b', null, 'Doporučení: '), 've Windows otevři Nastavení → Systém → Schránka a vypni „Historie schránky“ i „Synchronizovat mezi zařízeními“. Na telefonu vypni synchronizaci schránky v klávesnici.'),
-      h('p', { class: 'drobne' }, 'Proti škodlivému programu, který už v zařízení běží, neochrání žádný správce hesel.'),
+        h('li', null, h('b', null, L('Historie schránky (Win+V)')), L(' si nechá kopii hesla, i když ji PassSAFE ze schránky smaže. Prohlížeč tomu neumí zabránit.')),
+        h('li', null, h('b', null, L('Synchronizace schránky')), L(' mezi zařízeními (Windows, Phone Link, klávesnice v telefonu) může heslo poslat i jinam.'))),
+      h('p', null, h('b', null, L('Doporučení: ')), L('ve Windows otevři Nastavení → Systém → Schránka a vypni „Historie schránky“ i „Synchronizovat mezi zařízeními“. Na telefonu vypni synchronizaci schránky v klávesnici.')),
+      h('p', { class: 'drobne' }, L('Proti škodlivému programu, který už v zařízení běží, neochrání žádný správce hesel.')),
       h('div', { class: 'akce' },
-        h('button', { class: 'btn', onclick: () => d.close() }, 'Zrušit'),
-        h('button', { class: 'btn primarni', onclick: () => { ok = true; d.close(); } }, ik('check', 18), 'Rozumím, povolit'))
+        h('button', { class: 'btn', onclick: () => d.close() }, L('Zrušit')),
+        h('button', { class: 'btn primarni', onclick: () => { ok = true; d.close(); } }, ik('check', 18), L('Rozumím, povolit')))
     ), { onclose: () => res(ok) });
   });
 }

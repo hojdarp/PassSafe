@@ -15,14 +15,14 @@
   // druhy polí, ze kterých jde skládat kategorii
   const DRUHY = [
     ['text', 'Text'],
-    ['secret', 'Skryté (heslo, PIN, kód)'],
-    ['url', 'Webová adresa'],
+    ['secret', L('Skryté (heslo, PIN, kód)')],
+    ['url', L('Webová adresa')],
     ['email', 'E-mail'],
-    ['number', 'Číslo'],
-    ['date', 'Datum'],
-    ['textarea', 'Víceřádkový text'],
-    ['secretarea', 'Skrytý víceřádkový text'],
-    ['select', 'Výběr ze seznamu']
+    ['number', L('Číslo')],
+    ['date', L('Datum')],
+    ['textarea', L('Víceřádkový text')],
+    ['secretarea', L('Skrytý víceřádkový text')],
+    ['select', L('Výběr ze seznamu')]
   ];
 
   // druhy polí, které se v KDBX ukládají jako chráněné (šifrované i v paměti)
@@ -100,35 +100,35 @@
   function over(d, v) {
     v = String(v == null ? '' : v);
     const t = v.trim();
-    if (!t) return d.req ? { chyba: 'Povinné pole' } : null;
+    if (!t) return d.req ? { chyba: L('Povinné pole') } : null;
     const druh = d.check || ({ email: 'email', url: 'url' })[d.kind];
     switch (druh) {
-      case 'email': return RE.email.test(t) ? null : { chyba: 'Zadej e-mail ve tvaru jmeno@domena.cz' };
-      case 'url': return platnaUrl(t) ? null : { chyba: 'Neplatná webová adresa' };
-      case 'ipurl': return RE.ipv4.test(t) || platnaUrl(t) ? null : { chyba: 'Zadej IP adresu (192.168.1.1) nebo webovou adresu' };
-      case 'phone': return RE.phone.test(t) ? null : { chyba: 'Zadej telefon, např. +420 777 123 456' };
-      case 'host': return RE.host.test(t) ? null : { chyba: 'Zadej název serveru, např. imap.seznam.cz nebo smtp.gmail.com:587' };
-      case 'pinwin': return /^\d{4,16}$/.test(t) ? null : { chyba: 'PIN má 4 až 16 číslic' };
-      case 'pin46': return /^\d{4,6}$/.test(t) ? null : { chyba: 'PIN má 4 až 6 číslic' };
-      case 'cvv': return /^\d{3,4}$/.test(t) ? null : { chyba: 'CVV má 3 nebo 4 číslice' };
-      case 'ssid': return new TextEncoder().encode(t).length <= 32 ? null : { chyba: 'Název sítě má nejvýš 32 znaků' };
+      case 'email': return RE.email.test(t) ? null : { chyba: L('Zadej e-mail ve tvaru jmeno@domena.cz') };
+      case 'url': return platnaUrl(t) ? null : { chyba: L('Neplatná webová adresa') };
+      case 'ipurl': return RE.ipv4.test(t) || platnaUrl(t) ? null : { chyba: L('Zadej IP adresu (192.168.1.1) nebo webovou adresu') };
+      case 'phone': return RE.phone.test(t) ? null : { chyba: L('Zadej telefon, např. +420 777 123 456') };
+      case 'host': return RE.host.test(t) ? null : { chyba: L('Zadej název serveru, např. imap.seznam.cz nebo smtp.gmail.com:587') };
+      case 'pinwin': return /^\d{4,16}$/.test(t) ? null : { chyba: L('PIN má 4 až 16 číslic') };
+      case 'pin46': return /^\d{4,6}$/.test(t) ? null : { chyba: L('PIN má 4 až 6 číslic') };
+      case 'cvv': return /^\d{3,4}$/.test(t) ? null : { chyba: L('CVV má 3 nebo 4 číslice') };
+      case 'ssid': return new TextEncoder().encode(t).length <= 32 ? null : { chyba: L('Název sítě má nejvýš 32 znaků') };
       case 'prodkey': {
         const spatne = t.split('\n').map((x) => x.trim()).filter(Boolean).filter((x) => !RE.prodkey.test(x));
-        return spatne.length ? { chyba: 'Každý řádek musí obsahovat klíč XXXXX-XXXXX-XXXXX-XXXXX-XXXXX' } : null;
+        return spatne.length ? { chyba: L('Každý řádek musí obsahovat klíč XXXXX-XXXXX-XXXXX-XXXXX-XXXXX') } : null;
       }
       case 'card': {
         const c = t.replace(/[\s-]/g, '');
-        if (!/^\d{13,19}$/.test(c)) return { chyba: 'Číslo karty má 13 až 19 číslic' };
-        return luhn(c) ? null : { chyba: 'Číslo karty není platné (překlep?)' };
+        if (!/^\d{13,19}$/.test(c)) return { chyba: L('Číslo karty má 13 až 19 číslic') };
+        return luhn(c) ? null : { chyba: L('Číslo karty není platné (překlep?)') };
       }
       case 'expiry': {
         const m = t.match(/^(\d{2})\s*\/\s*(\d{2})$/);
-        if (!m || +m[1] < 1 || +m[1] > 12) return { chyba: 'Zadej platnost ve tvaru MM/RR, např. 08/29' };
+        if (!m || +m[1] < 1 || +m[1] > 12) return { chyba: L('Zadej platnost ve tvaru MM/RR, např. 08/29') };
         const now = new Date(), konec = new Date(2000 + +m[2], +m[1], 1);
-        return konec <= now ? { pozor: 'Karta je prošlá' } : null;
+        return konec <= now ? { pozor: L('Karta je prošlá') } : null;
       }
       default:
-        if (d.kind === 'number' && !/^[0-9 .,+-]+$/.test(t)) return { chyba: 'Zadej číslo' };
+        if (d.kind === 'number' && !/^[0-9 .,+-]+$/.test(t)) return { chyba: L('Zadej číslo') };
         return null;
     }
   }

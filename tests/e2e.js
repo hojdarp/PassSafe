@@ -10,7 +10,7 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   const b = await chromium.launch();
   const errs = [];
   const sleduj = (p, n) => { p.on('pageerror', (e) => errs.push(n + ' pageerror: ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(n + ' ' + m.text()); }); };
-  const A = await b.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
+  const A = await b.newContext({ locale: 'cs-CZ', viewport: { width: 1280, height: 800 }, colorScheme: 'dark', acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
   const p = await A.newPage(); sleduj(p, 'PC');
   // popup přihlášení se otevírá a sám zavře
   const cekejSync = async (pg) => { await pg.waitForFunction(() => { const s = window.PS_App && window.PS_App.S.syncStav; return s && (s.st === 'ok' || s.st === 'chyba' || s.st === 'prihlasit'); }, null, { timeout: 20000 }); return pg.evaluate(() => window.PS_App.S.syncStav); };
@@ -256,7 +256,7 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   await p.waitForTimeout(2500); s = await cekejSync(p); ok(s.st === 'ok', 'sync po úpravách kategorií');
 
   // --- mobil: otevřít z Google Disku
-  const M = await b.newContext({ ...devices['Pixel 7'], colorScheme: 'dark' });
+  const M = await b.newContext({ ...devices['Pixel 7'], colorScheme: 'dark', locale: 'cs-CZ' });
   const m = await M.newPage(); sleduj(m, 'MOBIL');
   await m.goto(URL0);
   await m.screenshot({ path: SH + 'm-uvod.png' });

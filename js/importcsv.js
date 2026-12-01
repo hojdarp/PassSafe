@@ -84,10 +84,10 @@
 
   // Cíle pro výběr v mapování (klíč, popis)
   const CILE = [
-    ['', '— nepřevádět —'], ['title', 'Název'], ['user', 'Uživatelské jméno'], ['pass', 'Heslo'], ['email', 'E-mail'],
-    ['url', 'Webová adresa'], ['notes', 'Poznámka'], ['folder', 'Štítek (složka / skupina)'], ['fav', 'Oblíbené (ano/ne)'],
-    ['cislo', 'Karta: číslo'], ['drzitel', 'Karta: držitel'], ['platnost', 'Karta: platnost'], ['cvv', 'Karta: CVV'], ['pin', 'PIN'],
-    ['banka', 'Banka'], ['otp', '2FA tajný klíč'], ['vlastni', 'Vlastní pole (pod názvem sloupce)'], ['vlastni_skryte', 'Vlastní skryté pole']
+    ['', L('— nepřevádět —')], ['title', L('Název')], ['user', L('Uživatelské jméno')], ['pass', L('Heslo')], ['email', L('E-mail')],
+    ['url', L('Webová adresa')], ['notes', L('Poznámka')], ['folder', L('Štítek (složka / skupina)')], ['fav', L('Oblíbené (ano/ne)')],
+    ['cislo', L('Karta: číslo')], ['drzitel', L('Karta: držitel')], ['platnost', L('Karta: platnost')], ['cvv', L('Karta: CVV')], ['pin', L('PIN')],
+    ['banka', L('Banka')], ['otp', L('2FA tajný klíč')], ['vlastni', L('Vlastní pole (pod názvem sloupce)')], ['vlastni_skryte', L('Vlastní skryté pole')]
   ];
 
   // soubory: [{name, text}] → [{name, hlavicka, radky, mapa: {index: cil}, typ: 'auto'|id}]

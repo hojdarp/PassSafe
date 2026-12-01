@@ -15,13 +15,13 @@ function obal(...deti) {
 function obrazovkaUvod() {
   const souborInp = h('input', { type: 'file', accept: '.kdbx', hidden: true, onchange: () => importuj(souborInp.files[0], true) });
   obal(
-    h('p', { class: 'podnadpis' }, 'Osobní šifrovaný trezor hesel. Data se šifrují jen v tomto zařízení.'),
-    h('button', { class: 'btn primarni velke', onclick: () => sClientId(otevriZDisku) }, ik('google'), 'Otevřít trezor z Google Disku'),
-    h('button', { class: 'btn velke', onclick: () => obrazovkaVytvor() }, ik('plus'), 'Vytvořit nový trezor'),
-    h('button', { class: 'btn velke', onclick: () => souborInp.click() }, ik('upload'), 'Otevřít soubor .kdbx'),
+    h('p', { class: 'podnadpis' }, L('Osobní šifrovaný trezor hesel. Data se šifrují jen v tomto zařízení.')),
+    h('button', { class: 'btn primarni velke', onclick: () => sClientId(otevriZDisku) }, ik('google'), L('Otevřít trezor z Google Disku')),
+    h('button', { class: 'btn velke', onclick: () => obrazovkaVytvor() }, ik('plus'), L('Vytvořit nový trezor')),
+    h('button', { class: 'btn velke', onclick: () => souborInp.click() }, ik('upload'), L('Otevřít soubor .kdbx')),
     souborInp,
-    h('p', { class: 'drobne' }, 'Trezor je ve formátu KeePass (KDBX4), otevřeš ho i v KeePassXC nebo KeePassDX.'),
-    h('p', { class: 'drobne' }, h('a', { href: 'soukromi.html', target: '_blank', rel: 'noopener' }, 'Zásady ochrany soukromí'))
+    h('p', { class: 'drobne' }, L('Trezor je ve formátu KeePass (KDBX4), otevřeš ho i v KeePassXC nebo KeePassDX.')),
+    h('p', { class: 'drobne' }, h('a', { href: 'soukromi.html', target: '_blank', rel: 'noopener' }, L('Zásady ochrany soukromí')))
   );
 }
 
@@ -31,22 +31,22 @@ function otevriZDisku() {
     const ucet = await Disk.ucet();
     const f = await Disk.najdiSoubor();
     if (!f) {
-      const v = await volba('Na Disku zatím žádný trezor není', `Na Google Disku${ucet ? ' účtu ' + ucet : ''} jsem nenašel složku PassSAFE s trezorem. Vytvoř nový trezor, uloží se tam.`, [
-        ['novy', 'Vytvořit nový trezor na Disku', 'primarni'], [null, 'Zavřít']]);
+      const v = await volba(L('Na Disku zatím žádný trezor není'), L('Na Google Disku{0} jsem nenašel složku PassSAFE s trezorem. Vytvoř nový trezor, uloží se tam.', ucet ? L(' účtu ') + ucet : ''), [
+        ['novy', L('Vytvořit nový trezor na Disku'), 'primarni'], [null, L('Zavřít')]]);
       if (v === 'novy') obrazovkaVytvor({ disk: ucet });
       return;
     }
     const bytes = await Disk.stahniId(f.id);
     let t = null;
     while (!t) {
-      const heslo = await zeptejHeslo('Hlavní heslo', `Trezor z Google Disku${ucet ? ' (' + ucet + ')' : ''}. Zadej jeho hlavní heslo.`);
+      const heslo = await zeptejHeslo(L('Hlavní heslo'), L('Trezor z Google Disku{0}. Zadej jeho hlavní heslo.', ucet ? ' (' + ucet + ')' : ''));
       if (heslo == null) return;
       try { t = await Trezor.otevri(bytes, heslo); } catch (e) { toast(textChybyGoogle(e), 'chyba'); if (e.message !== 'SPATNE_HESLO') return; }
     }
     S.trezor = t;
     await ulozSync({ zapnuto: true, fileId: f.id, ucet, verze: String(f.version), spinavy: false, cas: Date.now() });
     await uloz(true);
-    toast('Trezor stažen z Google Disku');
+    toast(L('Trezor stažen z Google Disku'));
     spustTrezor();
   }).catch((e) => toast(textChybyGoogle(e), 'chyba'));
 }
@@ -59,7 +59,7 @@ function silomer(inp) {
     const r = G.hodnoceni(b);
     bar.firstChild.style.width = (inp.value ? r.proc : 0) + '%';
     bar.dataset.tr = inp.value ? r.tr : '';
-    txt.textContent = inp.value ? `${r.txt} (odhad ${Math.round(b)} bitů)` : '';
+    txt.textContent = inp.value ? L('{0} (odhad {1} bitů)', r.txt, Math.round(b)) : '';
   };
   inp.addEventListener('input', upd);
   upd();
@@ -72,40 +72,40 @@ function obrazovkaVytvor(o) {
   const h2 = h('input', { type: 'password', class: 'inp', id: 'nove-heslo2', autocomplete: 'new-password', required: true });
   const rozumim = h('input', { type: 'checkbox', id: 'rozumim', required: true });
   const chyba = h('p', { class: 'chyba-txt' });
-  const btn = h('button', { type: 'submit', class: 'btn primarni velke' }, 'Vytvořit trezor');
+  const btn = h('button', { type: 'submit', class: 'btn primarni velke' }, L('Vytvořit trezor'));
   const form = h('form', {
     class: 'formular',
     onsubmit: async (e) => {
       e.preventDefault();
       chyba.textContent = '';
-      if (h1.value.length < 10) { chyba.textContent = 'Hlavní heslo musí mít alespoň 10 znaků.'; return; }
-      if (h1.value !== h2.value) { chyba.textContent = 'Hesla se neshodují.'; return; }
-      btn.disabled = true; btn.textContent = 'Vytvářím…';
+      if (h1.value.length < 10) { chyba.textContent = L('Hlavní heslo musí mít alespoň 10 znaků.'); return; }
+      if (h1.value !== h2.value) { chyba.textContent = L('Hesla se neshodují.'); return; }
+      btn.disabled = true; btn.textContent = L('Vytvářím…');
       try {
         S.trezor = await Trezor.vytvor(h1.value, 'PassSAFE');
         h1.value = h2.value = '';
         if (o.disk != null) await ulozSync({ zapnuto: true, fileId: null, verze: null, ucet: o.disk, spinavy: true, cas: 0 });
         else await ulozSync(null);
         await uloz();
-        toast('Trezor je vytvořený');
+        toast(L('Trezor je vytvořený'));
         spustTrezor();
       } catch (err) {
         console.error(err);
-        chyba.textContent = 'Nepodařilo se vytvořit trezor: ' + err.message;
-        btn.disabled = false; btn.textContent = 'Vytvořit trezor';
+        chyba.textContent = L('Nepodařilo se vytvořit trezor: ') + err.message;
+        btn.disabled = false; btn.textContent = L('Vytvořit trezor');
       }
     }
   },
-  h('label', { for: 'nove-heslo' }, 'Hlavní heslo (alespoň 10 znaků, ideálně 4+ náhodná slova)'),
+  h('label', { for: 'nove-heslo' }, L('Hlavní heslo (alespoň 10 znaků, ideálně 4+ náhodná slova)')),
   h1, silomer(h1),
-  h('label', { for: 'nove-heslo2' }, 'Hlavní heslo znovu'),
+  h('label', { for: 'nove-heslo2' }, L('Hlavní heslo znovu')),
   h2,
-  h('label', { class: 'check' }, rozumim, ' Rozumím, že zapomenuté hlavní heslo nejde obnovit a data by byla ztracená.'),
+  h('label', { class: 'check' }, rozumim, L(' Rozumím, že zapomenuté hlavní heslo nejde obnovit a data by byla ztracená.')),
   chyba, btn,
-  h('button', { type: 'button', class: 'btn nav-zpet uvod-zpet', onclick: obrazovkaUvod }, ik('back', 18), h('span', null, 'Zpět')));
+  h('button', { type: 'button', class: 'btn nav-zpet uvod-zpet', onclick: obrazovkaUvod }, ik('back', 18), h('span', null, L('Zpět'))));
   obal(h('p', { class: 'podnadpis' }, o.disk != null
-    ? 'Nový trezor se uloží na tvůj Google Disk do složky PassSAFE. Nastav hlavní heslo.'
-    : 'Nastav hlavní heslo. Je to jediné heslo, které si budeš pamatovat.'), form);
+    ? L('Nový trezor se uloží na tvůj Google Disk do složky PassSAFE. Nastav hlavní heslo.')
+    : L('Nastav hlavní heslo. Je to jediné heslo, které si budeš pamatovat.')), form);
   h1.focus();
 }
 
@@ -158,23 +158,23 @@ async function otevrenoHeslem(z, heslo) {
 async function obrazovkaZamceno(zprava) {
   const ulozeny = await U.nactiTrezor();
   if (!ulozeny) return obrazovkaUvod();
-  const inp = h('input', { type: 'password', class: 'inp', id: 'hlavni-heslo', autocomplete: 'off', placeholder: 'Hlavní heslo', 'aria-label': 'Hlavní heslo', required: true });
+  const inp = h('input', { type: 'password', class: 'inp', id: 'hlavni-heslo', autocomplete: 'off', placeholder: L('Hlavní heslo'), 'aria-label': L('Hlavní heslo'), required: true });
   const chyba = h('p', { class: 'chyba-txt' });
-  const btn = h('button', { type: 'submit', class: 'btn primarni velke' }, 'Odemknout');
+  const btn = h('button', { type: 'submit', class: 'btn primarni velke' }, L('Odemknout'));
   const form = h('form', {
     class: 'formular',
     onsubmit: async (e) => {
       e.preventDefault();
       chyba.textContent = '';
-      btn.disabled = true; btn.textContent = 'Odemykám…';
+      btn.disabled = true; btn.textContent = L('Odemykám…');
       // požádat o přístup k propojenému souboru, dokud trvá kliknutí uživatele
       U.opravneniSouboru(true).catch(() => {});
       try {
         await otevrenoHeslem(await U.nactiTrezor(), inp.value);
         inp.value = '';
       } catch (err) {
-        btn.disabled = false; btn.textContent = 'Odemknout';
-        chyba.textContent = err.message === 'SPATNE_HESLO' ? 'Špatné hlavní heslo.' : 'Trezor se nepodařilo otevřít: ' + err.message;
+        btn.disabled = false; btn.textContent = L('Odemknout');
+        chyba.textContent = err.message === 'SPATNE_HESLO' ? L('Špatné hlavní heslo.') : L('Trezor se nepodařilo otevřít: ') + err.message;
         inp.select();
       }
     }
@@ -189,7 +189,7 @@ async function obrazovkaZamceno(zprava) {
       heslo = await venku(() => Bio.odemkni());
     } catch (e) {
       vyzva();
-      if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') chyba.textContent = 'Otisk se nepodařilo ověřit: ' + (e.message || e.name);
+      if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') chyba.textContent = L('Otisk se nepodařilo ověřit: ') + (e.message || e.name);
       return;
     }
     vyzva();
@@ -198,18 +198,18 @@ async function obrazovkaZamceno(zprava) {
     } catch (err) {
       if (err.message === 'SPATNE_HESLO') {
         await Bio.vypni();
-        chyba.textContent = 'Hlavní heslo se mezitím změnilo, otisk jsem vypnul. Odemkni heslem a otisk zapni znovu v Nastavení.';
+        chyba.textContent = L('Hlavní heslo se mezitím změnilo, otisk jsem vypnul. Odemkni heslem a otisk zapni znovu v Nastavení.');
         if (otisk) otisk.remove();
-      } else chyba.textContent = 'Trezor se nepodařilo otevřít: ' + err.message;
+      } else chyba.textContent = L('Trezor se nepodařilo otevřít: ') + err.message;
     }
   };
-  const otisk = bioZap ? h('button', { type: 'button', class: 'otisk', 'aria-label': 'Odemknout otiskem prstu', title: 'Odemknout otiskem prstu', onclick: odemkniOtiskem }, ik('finger', 56)) : null;
+  const otisk = bioZap ? h('button', { type: 'button', class: 'otisk', 'aria-label': L('Odemknout otiskem prstu'), title: L('Odemknout otiskem prstu'), onclick: odemkniOtiskem }, ik('finger', 56)) : null;
 
   obal(
-    zprava ? h('p', { class: 'info-txt' }, zprava) : h('p', { class: 'podnadpis' }, bioZap ? 'Přilož prst, nebo zadej hlavní heslo.' : 'Trezor je zamčený.'),
+    zprava ? h('p', { class: 'info-txt' }, zprava) : h('p', { class: 'podnadpis' }, bioZap ? L('Přilož prst, nebo zadej hlavní heslo.') : L('Trezor je zamčený.')),
     otisk,
     form,
-    h('p', { class: 'drobne' }, 'Naposledy uloženo ' + datum(ulozeny.cas, true))
+    h('p', { class: 'drobne' }, L('Naposledy uloženo ') + datum(ulozeny.cas, true))
   );
   if (otisk && !zprava) setTimeout(() => { if (!S.trezor && document.body.contains(otisk)) odemkniOtiskem(); }, 300);
   else if (!matchMedia('(pointer: coarse)').matches) inp.focus();
@@ -218,18 +218,18 @@ async function obrazovkaZamceno(zprava) {
 async function importuj(soubor, novy) {
   if (!soubor) return;
   const data = await soubor.arrayBuffer();
-  const heslo = await zeptejHeslo('Otevřít ' + soubor.name, 'Zadej heslo k tomuto souboru.');
+  const heslo = await zeptejHeslo(L('Otevřít ') + soubor.name, L('Zadej heslo k tomuto souboru.'));
   if (heslo == null) return;
   let t;
   try {
     t = await Trezor.otevri(data, heslo);
   } catch (e) {
-    toast(e.message === 'SPATNE_HESLO' ? 'Špatné heslo nebo soubor vyžaduje soubor s klíčem.' : e.message === 'NENI_KDBX' ? 'Tohle není soubor KeePass (.kdbx).' : 'Soubor nejde otevřít: ' + e.message, 'chyba');
+    toast(e.message === 'SPATNE_HESLO' ? L('Špatné heslo nebo soubor vyžaduje soubor s klíčem.') : e.message === 'NENI_KDBX' ? L('Tohle není soubor KeePass (.kdbx).') : L('Soubor nejde otevřít: ') + e.message, 'chyba');
     return;
   }
   if (!novy) {
-    const ok = await potvrd('Nahradit trezor?', `Aktuální trezor nahradím souborem ${soubor.name}. Současná verze zůstane v historii verzí.` +
-      (syncZapnuto() ? ' Změna se pak promítne i na Google Disk.' : ''), 'Nahradit', true);
+    const ok = await potvrd(L('Nahradit trezor?'), L('Aktuální trezor nahradím souborem {0}. Současná verze zůstane v historii verzí.', soubor.name) +
+      (syncZapnuto() ? L(' Změna se pak promítne i na Google Disk.') : ''), L('Nahradit'), true);
     if (!ok) return;
   }
   if (t.db.header.versionMajor < 4) t.db.upgrade();
@@ -238,7 +238,7 @@ async function importuj(soubor, novy) {
   else if (syncZapnuto()) await ulozSync({ verze: '__nahrazeno__', spinavy: true });
   if (Bio) Bio.vypni().catch(() => {});
   await uloz();
-  toast('Soubor otevřen a uložen do trezoru');
+  toast(L('Soubor otevřen a uložen do trezoru'));
   S.vybrana = null;
   spustTrezor();
 }
@@ -255,7 +255,7 @@ async function importCSV(seznamSouboru) {
     soubory.push({ name: f.name, text });
   }
   const analyzy = I.analyzuj(soubory).filter((a) => a.hlavicka.length);
-  if (!analyzy.length) { toast('V souborech nejsou žádná data', 'chyba'); return; }
+  if (!analyzy.length) { toast(L('V souborech nejsou žádná data'), 'chyba'); return; }
   const skryteCile = new Set(['pass', 'cislo', 'cvv', 'pin', 'otp', 'vlastni_skryte']);
   const ukazka = (a, i) => { const r = a.radky.find((x) => (x[i] || '').trim()); return r ? r[i].trim() : ''; };
 
@@ -263,31 +263,31 @@ async function importCSV(seznamSouboru) {
     const radkyMap = a.hlavicka.map((hl, i) => {
       const vzor = ukazka(a, i);
       const vzorEl = h('span', { class: 'map-vzor' });
-      const kresliVzor = () => { vzorEl.textContent = !vzor ? '(prázdné)' : skryteCile.has(a.mapa[i]) ? '••••••' : vzor.length > 40 ? vzor.slice(0, 40) + '…' : vzor; };
+      const kresliVzor = () => { vzorEl.textContent = !vzor ? L('(prázdné)') : skryteCile.has(a.mapa[i]) ? '••••••' : vzor.length > 40 ? vzor.slice(0, 40) + '…' : vzor; };
       kresliVzor();
-      const sel = h('select', { class: 'inp male', 'aria-label': 'Sloupec ' + hl, onchange: (e) => { a.mapa[i] = e.target.value; kresliVzor(); } },
+      const sel = h('select', { class: 'inp male', 'aria-label': L('Sloupec ') + hl, onchange: (e) => { a.mapa[i] = e.target.value; kresliVzor(); } },
         I.CILE.map(([k, t]) => h('option', { value: k, selected: (a.mapa[i] || '') === k }, t)));
-      return h('div', { class: 'map-radek' }, h('div', { class: 'map-sloupec' }, h('b', null, hl || 'Sloupec ' + (i + 1)), vzorEl), sel);
+      return h('div', { class: 'map-radek' }, h('div', { class: 'map-sloupec' }, h('b', null, hl || L('Sloupec ') + (i + 1)), vzorEl), sel);
     });
-    const katSel = h('select', { class: 'inp male', 'aria-label': 'Kategorie pro ' + a.name, onchange: (e) => { a.typ = e.target.value; } },
-      h('option', { value: 'auto' }, 'Automaticky podle obsahu'),
-      Kat.seznam().map((k) => h('option', { value: k.id }, k.nazev)));
+    const katSel = h('select', { class: 'inp male', 'aria-label': L('Kategorie pro ') + a.name, onchange: (e) => { a.typ = e.target.value; } },
+      h('option', { value: 'auto' }, L('Automaticky podle obsahu')),
+      Kat.seznam().map((k) => h('option', { value: k.id }, L(k.nazev))));
     return h('section', { class: 'map-soubor' },
       h('h3', null, a.name, h('span', { class: 'drobne' }, ' · ' + pocetText(a.radky.length))),
-      h('label', { class: 'nast-radek' }, h('span', null, 'Uložit do kategorie'), katSel),
+      h('label', { class: 'nast-radek' }, h('span', null, L('Uložit do kategorie')), katSel),
       radkyMap);
   });
   const dupl = h('input', { type: 'checkbox', checked: true });
   const ok = await new Promise((res) => {
     let v = false;
     const d = dialog(h('div', { class: 'dlg-telo' },
-      h('h2', null, 'Import z CSV'),
-      h('p', { class: 'drobne' }, 'U každého sloupce vyber, kam patří. Předvyplnil jsem to podle názvů sloupců (aWallet, Chrome, Bitwarden, LastPass, KeePass…). Data se zpracují jen v tomto prohlížeči.'),
+      h('h2', null, L('Import z CSV')),
+      h('p', { class: 'drobne' }, L('U každého sloupce vyber, kam patří. Předvyplnil jsem to podle názvů sloupců (aWallet, Chrome, Bitwarden, LastPass, KeePass…). Data se zpracují jen v tomto prohlížeči.')),
       sekce,
-      h('label', { class: 'nast-radek' }, h('span', null, 'Přeskočit položky, které už v trezoru jsou'), dupl),
+      h('label', { class: 'nast-radek' }, h('span', null, L('Přeskočit položky, které už v trezoru jsou')), dupl),
       h('div', { class: 'akce' },
-        h('button', { class: 'btn', onclick: () => d.close() }, 'Zrušit'),
-        h('button', { class: 'btn primarni', onclick: () => { v = true; d.close(); } }, 'Pokračovat'))
+        h('button', { class: 'btn', onclick: () => d.close() }, L('Zrušit')),
+        h('button', { class: 'btn primarni', onclick: () => { v = true; d.close(); } }, L('Pokračovat')))
     ), { cls: 'siroky', onclose: () => res(v) });
   });
   if (!ok) return;
@@ -295,18 +295,18 @@ async function importCSV(seznamSouboru) {
   const { polozky } = I.preved(analyzy, Kat);
   const existujici = new Set(dupl.checked ? S.trezor.polozky(false).map(I.klicDuplicity) : []);
   const nove = polozky.filter((p) => !existujici.has(I.klicDuplicity(p)));
-  if (!nove.length) { toast(polozky.length ? 'Všechny položky už v trezoru jsou' : 'Nenašel jsem žádné položky', 'chyba'); return; }
+  if (!nove.length) { toast(polozky.length ? L('Všechny položky už v trezoru jsou') : L('Nenašel jsem žádné položky'), 'chyba'); return; }
   const poKat = {};
   for (const p of nove) poKat[p.type] = (poKat[p.type] || 0) + 1;
-  const prehled = Object.entries(poKat).map(([k, n]) => Kat.def(k).nazev + ': ' + n).join(', ');
-  const potvrzeno = await potvrd('Naimportovat ' + pocetText(nove.length) + '?',
-    prehled + (polozky.length > nove.length ? `. Přeskočím ${polozky.length - nove.length} duplicitních.` : '.') +
-    ' Po importu CSV soubory smaž, obsahují hesla nešifrovaně.', 'Importovat');
+  const prehled = Object.entries(poKat).map(([k, n]) => L(Kat.def(k).nazev) + ': ' + n).join(', ');
+  const potvrzeno = await potvrd(L('Naimportovat ') + pocetText(nove.length) + '?',
+    prehled + (polozky.length > nove.length ? L('. Přeskočím {0} duplicitních.', polozky.length - nove.length) : '.') +
+    L(' Po importu CSV soubory smaž, obsahují hesla nešifrovaně.'), L('Importovat'));
   if (!potvrzeno) return;
   for (const p of nove) S.trezor.ulozPolozku(p);
   S.trezor.nactiKategorie && S.trezor.nactiKategorie();
   await uloz();
-  toast('Naimportováno ' + pocetText(nove.length));
+  toast(L('Naimportováno ') + pocetText(nove.length));
   S.sekce = 'trezor'; S.filtr.typ = 'vse'; S.vybrana = null;
   vykresli();
 }

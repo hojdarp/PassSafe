@@ -312,10 +312,10 @@ pre.pole-hodnota { white-space: pre-wrap; margin: 0; font: inherit; }
 
 /* přepínač */
 .prepinac { appearance: none; -webkit-appearance: none; width: 62px; height: 28px; min-width: 62px; box-sizing: border-box; border-radius: 14px; background: color-mix(in srgb, var(--text) 14%, var(--panel)); border: 1px solid color-mix(in srgb, var(--text) 35%, transparent); position: relative; cursor: pointer; flex: none; margin: 0; }
-.prepinac::before { content: "VYP"; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 10px; font-weight: 700; letter-spacing: .02em; color: var(--text-2); }
+.prepinac::before { content: var(--t-vyp, "VYP"); position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 10px; font-weight: 700; letter-spacing: .02em; color: var(--text-2); }
 .prepinac::after { content: ""; position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--text-2); transition: left .15s; }
 .prepinac:checked { background: var(--accent); border-color: var(--accent); }
-.prepinac:checked::before { content: "ZAP"; right: auto; left: 9px; color: var(--accent-text); }
+.prepinac:checked::before { content: var(--t-zap, "ZAP"); right: auto; left: 9px; color: var(--accent-text); }
 .prepinac:checked::after { left: 38px; background: var(--accent-text); }
 @media (prefers-reduced-motion: reduce) { .prepinac::after { transition: none; } }
 .prepinac:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -534,6 +534,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .totp-kruh.konci { background: radial-gradient(closest-side, var(--panel) 72%, transparent 74%), conic-gradient(var(--danger) calc(var(--p) * 1%), var(--line) 0); color: var(--danger); }
 .radek-info .vybrat-tl { margin-left: auto; }
 .radek-info .vybrat-tl.aktivni { border-color: var(--accent); }
+#pocet-vysledku { white-space: nowrap; }
 .hromadna-lista { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 8px; margin-top: 8px; border: 1px solid var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
 .hromadna-lista .hl-pocet { width: 100%; text-align: center; font-weight: 600; font-size: 13px; }
 .polozka .vyber-box { width: 22px; height: 22px; margin: 0 0 0 10px; flex: none; accent-color: var(--accent); cursor: pointer; }
@@ -664,3 +665,9 @@ details[open] > summary::before { transform: rotate(90deg); }
   .kat-seznam .kat-text b, .kat-seznam .kat-text .drobne { white-space: normal; overflow: visible; }
   .kat-akce { flex-basis: 100%; justify-content: flex-end; margin-top: -4px; }
 }
+:root:lang(en) { --t-vyp: "OFF"; --t-zap: "ON"; }
+.zmeny { max-height: 60vh; overflow-y: auto; margin: 4px 0 12px; }
+.zmeny h3 { font-size: 14px; margin: 14px 0 4px; color: var(--accent); }
+.zmeny h3:first-child { margin-top: 0; }
+.zmeny ul { margin: 0; padding-left: 18px; }
+.zmeny li { font-size: 13px; color: var(--text-2); margin: 2px 0; }

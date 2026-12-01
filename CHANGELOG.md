@@ -1,0 +1,63 @@
+# Seznam změn PassSAFE
+
+Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
+
+## 2.6.7 (1. 12. 2026)
+- Anglické rozhraní: jazyk se vybere sám podle systému, ručně jde zvolit v Nastavení → Vzhled (Automaticky / Čeština / English).
+- Texty aplikace jsou v samostatných jazykových souborech, další jazyk jde snadno přidat.
+- „O trezoru“ zmizelo z horní lišty Nastavení (zůstává v hlavní nabídce Nastavení).
+- Seznam změn je vidět v Nastavení → O trezoru.
+
+## 2.6.6 (1. 12. 2026)
+- Jednotný vzhled v celé aplikaci: zaškrtávátka, posuvník, odkazy, rozbalovací části, tlačítko Zpět.
+- Seznam kategorií na mobilu na dva řádky (celý název, ovládání pod ním vpravo).
+- Rozbalovací seznamy (select) nahrazené okny ve stylu aplikace.
+
+## 2.6.5 (1. 12. 2026) – APK test 8
+- Editor kategorie: jen jeden řádek ikon, „Další ikony“ po rozkliknutí.
+- Generátor se nabízí přímo u hesla při přidání a úpravě položky, z dolního menu zmizel.
+- Synchronizace a zálohy jsou v Nastavení spolu.
+- Ukončení aplikace až po dvojím stisku Zpět.
+- Text „po přepnutí do jiné aplikace“ v mobilní aplikaci.
+
+## 2.6.3 (1. 12. 2026)
+- Opravena zaseknutá synchronizace („Synchronizace už probíhá…“).
+- Synchronizovat teď vždy ukáže průběh a výsledek, chybějící přihlášení vyvolá.
+- Nahoru a Zpět dole jen u dlouhých stránek.
+
+## 2.6.0 – 2.6.2 (1. 12. 2026)
+- Mobilní aplikace pro Android (APK): nativní otisk prstu a přihlášení ke Google Disku.
+- Horní řádek s názvem, verzí a počtem položek, kompaktní mobilní rozložení.
+- Obsah odsazený od stavového řádku telefonu.
+
+## 2.5.x (30. 11. 2026)
+- Historie hesel u položky s možností vrátit.
+- Kódy 2FA (TOTP) přímo v detailu položky.
+- Hromadné úpravy: výběr více položek, přesun, oblíbené, koš.
+- Export do CSV (s varováním a ověřením hesla).
+- Animace odemčení, zamčení, kopírování a generátoru.
+
+## 2.4.x (30. 11. 2026)
+- Kontrola uniklých hesel (Have I Been Pwned, odchází jen začátek otisku).
+- Týdenní zálohy na Google Disk (drží se 8).
+- Relace přežije obnovení stránky do konce nečinnosti (vypínatelné).
+- Nastavení rozdělené na oblasti, tlačítka Zpět a Nahoru.
+- Otisk prstu přes passkey (PRF) a záložní režim.
+- Zamykání po nečinnosti, volitelně hned po přepnutí okna.
+- 10 nových obrázků na pozadí.
+
+## 2.1 – 2.3 (30. 11. 2026)
+- Přehled jako úvodní obrazovka: bezpečnost hesel, upozornění, oblíbené, kategorie.
+- Živý vzhled a vlastní obrázek na pozadí.
+- Import z CSV s výběrem sloupců (aWallet, Chrome, Bitwarden…).
+- Přepínače ZAP / VYP.
+
+## 2.0.x (30. 11. 2026)
+- Synchronizace přes Google Disk, odemykání otiskem prstu, upravitelné kategorie.
+- 5 tmavých a 5 světlých barevných témat.
+- Kopírování hesel do schránky jen po povolení, se smazáním schránky.
+- Povinná pole a kontrola formátu (karta, PIN, e-mail…).
+
+## 1.x (30. 11. 2026)
+- První verze: trezor hesel ve formátu KeePass (KDBX4, Argon2id) jako webová aplikace.
+- Synchronizace přes NAS (WebDAV), později nahrazená Google Diskem.

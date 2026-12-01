@@ -69,10 +69,10 @@
   }
 
   function hodnoceni(bity) {
-    if (bity < 40) return { txt: 'Slabé', tr: 'slabe', proc: Math.max(8, bity / 1.28) };
-    if (bity < 60) return { txt: 'Průměrné', tr: 'prumer', proc: bity / 1.28 };
-    if (bity < 80) return { txt: 'Silné', tr: 'silne', proc: bity / 1.28 };
-    return { txt: 'Velmi silné', tr: 'vsilne', proc: Math.min(100, bity / 1.28) };
+    if (bity < 40) return { txt: L('Slabé'), tr: 'slabe', proc: Math.max(8, bity / 1.28) };
+    if (bity < 60) return { txt: L('Průměrné'), tr: 'prumer', proc: bity / 1.28 };
+    if (bity < 80) return { txt: L('Silné'), tr: 'silne', proc: bity / 1.28 };
+    return { txt: L('Velmi silné'), tr: 'vsilne', proc: Math.min(100, bity / 1.28) };
   }
 
   window.PS_Generator = { generuj, odhad, hodnoceni };

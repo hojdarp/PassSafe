@@ -14,7 +14,7 @@ function restartZamku() {
   const m = S.nastaveni.zamekMin;
   if (m > 0) {
     zamekTermin = Date.now() + m * 60000;
-    zamekTimer = setTimeout(() => zamkni('Trezor se zamkl po nečinnosti'), m * 60000);
+    zamekTimer = setTimeout(() => zamkni(L('Trezor se zamkl po nečinnosti')), m * 60000);
   }
   prodluzRelaci();
 }
@@ -27,7 +27,7 @@ function zmenaViditelnosti(skryto) {
   if (skryto) {
     if (S.nastaveni.zamykatHned) S.ukladani.finally(() => { if (naPozadi && !S.venku) zamkni(); });
   } else if (zamekTermin && Date.now() >= zamekTermin) {
-    zamkni('Trezor se zamkl po nečinnosti');
+    zamkni(L('Trezor se zamkl po nečinnosti'));
   }
 }
 document.addEventListener('visibilitychange', () => zmenaViditelnosti(document.hidden));
@@ -78,7 +78,7 @@ function uloz(zeSync) {
   }).catch((e) => {
     console.error(e);
     nastavStav('chyba');
-    toast('Uložení se nepodařilo: ' + e.message, 'chyba');
+    toast(L('Uložení se nepodařilo: ') + e.message, 'chyba');
   });
   return S.ukladani;
 }
@@ -87,10 +87,10 @@ function nastavStav(st) {
   const el = $('#stav-ulozeni');
   if (!el) return;
   const t = {
-    uklada: 'Ukládám…',
-    ok: 'Uloženo ' + cas(S.ulozeno),
-    soubor: 'Uloženo i do souboru ' + cas(S.ulozeno),
-    chyba: 'Chyba ukládání'
+    uklada: L('Ukládám…'),
+    ok: L('Uloženo ') + cas(S.ulozeno),
+    soubor: L('Uloženo i do souboru ') + cas(S.ulozeno),
+    chyba: L('Chyba ukládání')
   }[st];
   el.textContent = t || '';
   el.className = 'stav ' + st;
@@ -101,16 +101,16 @@ const maClientId = () => !!CFG.googleClientId;
 
 function textChybyGoogle(e) {
   return {
-    OKNO_ZABLOKOVANO: 'Prohlížeč zablokoval přihlašovací okno. Povol pro PassSAFE vyskakovací okna a zkus to znovu.',
-    CHYBI_CLIENT_ID: 'Chybí ID klienta Google. Doplň ho v Nastavení → Google Disk.',
-    ZAMITNUTO: 'Přihlášení k Googlu bylo zrušeno.',
-    CHYBI_OPRAVNENI: 'Bez povolení přístupu k souborům na Disku to nepůjde. Při přihlášení přístup povol.',
-    OKNO_ZAVRENO: 'Přihlašovací okno se zavřelo dřív, než přihlášení skončilo.',
-    VYPRSELO: 'Přihlášení trvalo příliš dlouho, zkus to znovu.',
-    NEDOSTUPNE: 'Google Disk není dostupný. Jsi připojený k internetu?',
-    PRIHLASENI: 'Přihlášení ke Googlu vypršelo, přihlas se znovu.',
-    SPATNE_HESLO: 'Špatné hlavní heslo.',
-    NENI_KDBX: 'Soubor na Disku není trezor KeePass.'
+    OKNO_ZABLOKOVANO: L('Prohlížeč zablokoval přihlašovací okno. Povol pro PassSAFE vyskakovací okna a zkus to znovu.'),
+    CHYBI_CLIENT_ID: L('Chybí ID klienta Google. Doplň ho v Nastavení → Google Disk.'),
+    ZAMITNUTO: L('Přihlášení k Googlu bylo zrušeno.'),
+    CHYBI_OPRAVNENI: L('Bez povolení přístupu k souborům na Disku to nepůjde. Při přihlášení přístup povol.'),
+    OKNO_ZAVRENO: L('Přihlašovací okno se zavřelo dřív, než přihlášení skončilo.'),
+    VYPRSELO: L('Přihlášení trvalo příliš dlouho, zkus to znovu.'),
+    NEDOSTUPNE: L('Google Disk není dostupný. Jsi připojený k internetu?'),
+    PRIHLASENI: L('Přihlášení ke Googlu vypršelo, přihlas se znovu.'),
+    SPATNE_HESLO: L('Špatné hlavní heslo.'),
+    NENI_KDBX: L('Soubor na Disku není trezor KeePass.')
   }[e.message] || e.message;
 }
 
@@ -124,24 +124,24 @@ function prihlasGoogle(o) {
 // když chybí ID klienta, nejdřív se na něj zeptá; pokračování spustí kliknutím na tlačítko v dialogu
 function sClientId(pokracuj) {
   if (maClientId()) return pokracuj();
-  const inp = h('input', { class: 'inp mono', id: 'cid', placeholder: '….apps.googleusercontent.com', spellcheck: 'false', autocomplete: 'off' });
+  const inp = h('input', { class: 'inp mono', id: 'cid', placeholder: L('….apps.googleusercontent.com'), spellcheck: 'false', autocomplete: 'off' });
   const chyba = h('p', { class: 'chyba-txt' });
   const d = dialog(h('form', {
     class: 'dlg-telo', onsubmit: (e) => {
       e.preventDefault();
       const v = inp.value.trim();
-      if (!/\.apps\.googleusercontent\.com$/.test(v)) { chyba.textContent = 'ID klienta končí na .apps.googleusercontent.com'; return; }
+      if (!/\.apps\.googleusercontent\.com$/.test(v)) { chyba.textContent = L('ID klienta končí na .apps.googleusercontent.com'); return; }
       CFG.googleClientId = v;
       S.nastaveni.googleClientId = v;
       U.ulozNastaveni(S.nastaveni);
       d.close();
       pokracuj();
     }
-  }, h('h2', null, 'ID klienta Google'),
-  h('p', { class: 'drobne' }, 'Aplikace se ke Google Disku přihlašuje přes tvůj vlastní projekt v Google Cloud. Vlož jeho ID klienta (typ Webová aplikace).'),
+  }, h('h2', null, L('ID klienta Google')),
+  h('p', { class: 'drobne' }, L('Aplikace se ke Google Disku přihlašuje přes tvůj vlastní projekt v Google Cloud. Vlož jeho ID klienta (typ Webová aplikace).')),
   inp, chyba,
-  h('div', { class: 'akce' }, h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Zrušit'),
-    h('button', { type: 'submit', class: 'btn primarni' }, 'Pokračovat k přihlášení'))));
+  h('div', { class: 'akce' }, h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, L('Zrušit')),
+    h('button', { type: 'submit', class: 'btn primarni' }, L('Pokračovat k přihlášení')))));
   inp.focus();
 }
 
@@ -182,11 +182,11 @@ function stavSync(st, text) {
 }
 
 function popisSync() {
-  if (!syncZapnuto()) return 'Vypnuto – trezor je jen v tomto zařízení.';
+  if (!syncZapnuto()) return L('Vypnuto – trezor je jen v tomto zařízení.');
   const t = [];
   if (S.syncStav) t.push(S.syncStav.text);
-  if (S.sync.cas) t.push('poslední synchronizace ' + datum(S.sync.cas, true));
-  if (S.sync.spinavy) t.push('změny čekají na odeslání');
+  if (S.sync.cas) t.push(L('poslední synchronizace ') + datum(S.sync.cas, true));
+  if (S.sync.spinavy) t.push(L('změny čekají na odeslání'));
   return t.join(' · ');
 }
 
@@ -195,32 +195,32 @@ async function sloucVzdalene(trezor, bytes, tiche, prvni) {
   for (;;) {
     try {
       await trezor.slouc(bytes, heslo);
-      if (heslo != null) toast('Převzato nové hlavní heslo z jiného zařízení');
+      if (heslo != null) toast(L('Převzato nové hlavní heslo z jiného zařízení'));
       return 'slouceno';
     } catch (e) {
       if (tiche) throw new Error('ZRUSENO');
       if (e.message === 'SPATNE_HESLO' && prvni && heslo == null) e.message = 'JINY_TREZOR';
       if (e.message === 'SPATNE_HESLO') {
-        heslo = await zeptejHeslo('Trezor na Disku má jiné heslo', heslo == null
-          ? 'Hlavní heslo bylo asi změněno na jiném zařízení. Zadej ho a převezmu ho i tady.'
-          : 'Heslo nesouhlasí, zkus to znovu.');
+        heslo = await zeptejHeslo(L('Trezor na Disku má jiné heslo'), heslo == null
+          ? L('Hlavní heslo bylo asi změněno na jiném zařízení. Zadej ho a převezmu ho i tady.')
+          : L('Heslo nesouhlasí, zkus to znovu.'));
         if (heslo == null) throw new Error('ZRUSENO');
         continue;
       }
       if (e.message === 'JINY_TREZOR') {
-        const v = await volba('Na Google Disku je jiný trezor', prvni
-          ? 'Na Disku už je uložený trezor PassSAFE, který nejde sloučit s tímto (jiný trezor nebo jiné hlavní heslo). Co s ním?'
-          : 'Soubor na Disku patří k jinému trezoru, takže se nedá sloučit. Co s ním?', [
-          ['disk', 'Použít trezor z Disku (tento zůstane v historii verzí)', 'primarni'],
-          ['tento', 'Přepsat Disk tímto trezorem', 'nebezpeci'],
-          [null, 'Zrušit']]);
+        const v = await volba(L('Na Google Disku je jiný trezor'), prvni
+          ? L('Na Disku už je uložený trezor PassSAFE, který nejde sloučit s tímto (jiný trezor nebo jiné hlavní heslo). Co s ním?')
+          : L('Soubor na Disku patří k jinému trezoru, takže se nedá sloučit. Co s ním?'), [
+          ['disk', L('Použít trezor z Disku (tento zůstane v historii verzí)'), 'primarni'],
+          ['tento', L('Přepsat Disk tímto trezorem'), 'nebezpeci'],
+          [null, L('Zrušit')]]);
         if (v === 'tento') return 'prepsat';
         if (v !== 'disk') throw new Error('ZRUSENO');
         let t = null;
         while (!t) {
-          const h0 = await zeptejHeslo('Heslo trezoru z Disku', 'Zadej hlavní heslo trezoru, který je na Google Disku.');
+          const h0 = await zeptejHeslo(L('Heslo trezoru z Disku'), L('Zadej hlavní heslo trezoru, který je na Google Disku.'));
           if (h0 == null) throw new Error('ZRUSENO');
-          try { t = await Trezor.otevri(bytes, h0); } catch (x) { toast('Špatné heslo', 'chyba'); }
+          try { t = await Trezor.otevri(bytes, h0); } catch (x) { toast(L('Špatné heslo'), 'chyba'); }
         }
         S.trezor = t; S.vybrana = null;
         if (Bio) Bio.vypni().catch(() => {});
@@ -239,12 +239,12 @@ function synchronizuj(o) {
     const b = backend();
     if (!b || !S.trezor) return;
     if (!(await Disk.maToken())) {
-      stavSync('prihlasit', 'Klepni pro připojení Google Disku');
-      if (o.rucne) toast('Nejdřív je potřeba se přihlásit ke Googlu', 'chyba');
+      stavSync('prihlasit', L('Klepni pro připojení Google Disku'));
+      if (o.rucne) toast(L('Nejdřív je potřeba se přihlásit ke Googlu'), 'chyba');
       return;
     }
     let trezor = S.trezor;
-    stavSync('bezi', 'Synchronizuji s Google Diskem…');
+    stavSync('bezi', L('Synchronizuji s Google Diskem…'));
     try {
       await S.ukladani;
       for (let pokus = 0; pokus < 4; pokus++) {
@@ -290,22 +290,22 @@ function synchronizuj(o) {
         break;
       }
       if (S.nastaveni.zalohyDisk !== false && Date.now() - (S.sync.zalohaDisk || 0) > 7 * 24 * 3600 * 1000) {
-        try { await Disk.zalohuj(await trezor.uloz(), 8); await ulozSync({ zalohaDisk: Date.now() }); } catch (e) { console.warn('záloha na Disk', e); }
+        try { await Disk.zalohuj(await trezor.uloz(), 8); await ulozSync({ zalohaDisk: Date.now() }); } catch (e) { console.warn(L('záloha na Disk'), e); }
       }
       await U.oznacZalohu();
-      stavSync('ok', 'Synchronizováno ' + cas());
-      if (o.rucne) toast('Synchronizováno s Google Diskem');
+      stavSync('ok', L('Synchronizováno ') + cas());
+      if (o.rucne) toast(L('Synchronizováno s Google Diskem'));
     } catch (e) {
       console.warn('sync', e);
       if (e.message === 'PRIHLASENI') {
-        stavSync('prihlasit', 'Klepni pro připojení Google Disku');
+        stavSync('prihlasit', L('Klepni pro připojení Google Disku'));
         if (o.rucne) toast(textChybyGoogle(e), 'chyba');
         return;
       }
       const txt = {
-        NEDOSTUPNE: 'Bez připojení – změny počkají',
-        ZRUSENO: 'Synchronizace přerušena'
-      }[e.message] || ('Chyba synchronizace: ' + e.message);
+        NEDOSTUPNE: L('Bez připojení – změny počkají'),
+        ZRUSENO: L('Synchronizace přerušena')
+      }[e.message] || (L('Chyba synchronizace: ') + e.message);
       stavSync(e.message === 'NEDOSTUPNE' ? 'offline' : 'chyba', txt);
       if (o.rucne) toast(txt, 'chyba');
     } finally {
@@ -321,9 +321,9 @@ function synchronizuj(o) {
 function klikSync(e) {
   const tl = e && e.currentTarget && e.currentTarget.tagName === 'BUTTON' ? e.currentTarget : null;
   if (syncBezi) {
-    if (document.querySelector('dialog[open]')) { toast('Nejdřív dokonči otevřené okno'); return; }
+    if (document.querySelector('dialog[open]')) { toast(L('Nejdřív dokonči otevřené okno')); return; }
     // pojistka: synchronizace, která visí přes minutu, se zahodí a spustí znovu
-    if (Date.now() - syncZacatek < 60000) { toast('Synchronizace už probíhá…'); return; }
+    if (Date.now() - syncZacatek < 60000) { toast(L('Synchronizace už probíhá…')); return; }
     syncBezi = null;
   }
   const potrebaPrihlasit = (S.syncStav && S.syncStav.st === 'prihlasit') || !Disk.tokenTed();
@@ -343,7 +343,7 @@ function klikSync(e) {
 
 function syncTlacitko(cls) {
   if (!syncZapnuto()) return null;
-  const st = S.syncStav || { st: 'nic', text: 'Google Disk' };
+  const st = S.syncStav || { st: 'nic', text: L('Google Disk') };
   return h('button', { class: 'sync-btn ' + (cls || ''), 'data-sync': st.st, title: st.text, 'aria-label': st.text, onclick: klikSync },
     ik(SYNC_IKONA[st.st] || 'sync', 18), h('span', { class: 'sync-txt' }, st.text));
 }
@@ -364,7 +364,7 @@ function pripojDisk() {
 }
 
 async function odpojDisk() {
-  if (!(await potvrd('Odpojit Google Disk?', 'Trezor zůstane v tomto zařízení i na Disku, jen se přestanou synchronizovat.', 'Odpojit'))) return;
+  if (!(await potvrd(L('Odpojit Google Disk?'), L('Trezor zůstane v tomto zařízení i na Disku, jen se přestanou synchronizovat.'), L('Odpojit')))) return;
   await S.ukladani;
   await Disk.odhlas();
   await ulozSync(null);

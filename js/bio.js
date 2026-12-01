@@ -120,8 +120,8 @@
         if (!z) throw new Error('NENI_ZAPNUTO');
         try { return (await N.otiskNacti({ iv: z.iv, ct: z.ct })).heslo; }
         catch (e) {
-          if (e.code === 'OTISK_ZNEPLATNEN') { await U.nastavHodnotu('bio', null); throw new Error('Otisky v telefonu se změnily. Odemkni heslem a otisk zapni znovu.'); }
-          throw new Error(e.code === 'ZRUSENO' ? 'Zrušeno' : (e.message || 'Otisk se nepodařilo ověřit'));
+          if (e.code === 'OTISK_ZNEPLATNEN') { await U.nastavHodnotu('bio', null); throw new Error(L('Otisky v telefonu se změnily. Odemkni heslem a otisk zapni znovu.')); }
+          throw new Error(e.code === 'ZRUSENO' ? L('Zrušeno') : (e.message || L('Otisk se nepodařilo ověřit')));
         }
       }
     };
