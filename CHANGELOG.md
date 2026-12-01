@@ -2,6 +2,20 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.0 (1. 12. 2026)
+- Dolní menu na mobilu: Přehled, Trezor, Oblíbené, Nastavení.
+- Zamknout je jen v horním řádku (na mobilu), na PC v levém panelu.
+- Hledání přímo na Přehledu.
+- Barevné kroužky s počátečním písmenem u položek.
+- Duplikovat položku (otevře kopii v editoru).
+- Wi‑Fi jako QR kód: návštěva se připojí naskenováním.
+- Historie generátoru (zkopírovaná a použitá hesla, jen do zamknutí).
+- Fráze v generátoru podle jazyka aplikace: česky česká slova, jinak anglická.
+- Čtečka otisku se spustí sama i po zamčení na pozadí, jakmile se aplikace ukáže.
+- Výzva k připojení Google Disku jen na Přehledu, počet položek nad seznamem jen při hledání nebo filtru.
+- ID klienta Google je v „Pokročilé“ a v mobilní aplikaci se neukazuje.
+- Nový trezor začíná s kategoriemi Weby, E-maily, Wi‑Fi, Platební karty, Poznámky a Vlastní (stávající trezory se nemění).
+
 ## 2.6.7 (1. 12. 2026)
 - Anglické rozhraní: jazyk se vybere sám podle systému, ručně jde zvolit v Nastavení → Vzhled (Automaticky / Čeština / English).
 - Texty aplikace jsou v samostatných jazykových souborech, další jazyk jde snadno přidat.

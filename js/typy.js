@@ -150,6 +150,8 @@
   const Kat = {
     ZAKLAD, DRUHY, CHRANENE, STANDARD, ZAKLAD_KLICE, over, uprav,
     vychozi: () => kopie(VYCHOZI),
+    // nový trezor začíná s menším výběrem; ostatní kategorie zůstávají pro starší trezory
+    vychoziNove: () => kopie(VYCHOZI.filter((k) => ['web', 'email', 'wifi', 'card', 'note', 'custom'].includes(k.id))),
     // Vrací true, když převedl nezměněné kategorie ze starších výchozích (2.0–2.0.4) na současné.
     nastav(s) {
       seznam = Array.isArray(s) && s.length ? kopie(s) : kopie(VYCHOZI);

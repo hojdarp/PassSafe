@@ -113,7 +113,7 @@ function detailPolozky(id) {
   return h('article', { class: 'detail' },
     h('header', { class: 'detail-hlavicka' },
       h('button', { class: 'btn ikonove zpet', 'aria-label': L('Zpět na seznam'), onclick: () => { S.vybrana = null; vykresli(); } }, ik('back')),
-      h('span', { class: 'avatar velky', 'aria-hidden': 'true' }, ik(def.ikona, 26)),
+      avatarPolozky(p, true),
       h('div', { class: 'detail-nazev' }, h('h2', null, p.title), h('span', { class: 'odznak' }, L(def.nazev))),
       h('button', {
         class: 'btn ikonove hvezda' + (p.fav ? ' zapnuto' : ''), 'aria-label': p.fav ? L('Odebrat z oblíbených') : L('Přidat do oblíbených'), title: L('Oblíbené'),
@@ -137,6 +137,8 @@ function detailPolozky(id) {
           }
         }, ik('trash', 18), L('Smazat')),
         h('button', { class: 'btn', onclick: () => presunDialog(p) }, ik('move', 18), L('Přesunout')),
+        h('button', { class: 'btn', onclick: () => editor(Object.assign(kopie(p), { id: null, title: p.title + L(' (kopie)'), fav: false })) }, ik('copy', 18), L('Duplikovat')),
+        p.type === 'wifi' && p.f.SSID ? h('button', { class: 'btn', onclick: () => wifiQR(p) }, ik('wifi', 18), L('QR kód')) : null,
         h('button', { class: 'btn primarni', onclick: () => editor(p) }, ik('edit', 18), L('Upravit')))));
 }
 
@@ -318,18 +320,27 @@ function genPanel(onPouzij) {
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: o.cislo, onchange: (e) => { o.cislo = e.target.checked; generuj(); } }), L(' Přidat číslici')),
         h('label', { class: 'rozsah' }, L('Oddělovač '),
           h('select', { class: 'inp male', onchange: (e) => { o.oddelovac = e.target.value; generuj(); } },
-            [['-', L('pomlčka -')], ['.', L('tečka .')], ['_', L('podtržítko _')], [' ', 'mezera'], ['', 'nic']].map(([v, t]) => h('option', { value: v, selected: o.oddelovac === v }, t)))));
+            [['-', L('pomlčka -')], ['.', L('tečka .')], ['_', L('podtržítko _')], [' ', L('mezera')], ['', L('nic')]].map(([v, t]) => h('option', { value: v, selected: o.oddelovac === v }, t)))));
     }
   };
   kresliVolby();
   generuj();
+  const hist = h('div', { class: 'gen-historie' });
+  const kresliHist = () => {
+    const g = S.genHistorie || [];
+    hist.replaceChildren(g.length ? h('details', null, h('summary', null, L('Historie generátoru ({0})', g.length)),
+      h('p', { class: 'drobne' }, L('Hesla, která jsi zkopíroval nebo použil. Drží se jen do zamknutí trezoru.')),
+      h('ul', { class: 'gen-hist-seznam' }, g.map((x) => h('li', null, h('span', { class: 'mono' }, x.heslo), h('small', null, cas(x.cas)),
+        smiKopirovatHesla() ? h('button', { type: 'button', class: 'btn ikonove', 'aria-label': L('Kopírovat'), onclick: () => kopiruj(x.heslo, L('Heslo zkopírováno')) }, ik('copy', 16)) : null)))) : '');
+  };
+  kresliHist();
   return h('div', { class: 'generator' },
     vystup, sila, silaTxt,
     h('div', { class: 'akce' },
       h('button', { type: 'button', class: 'btn', onclick: () => { generuj(); protoc(vystup, aktualni); } }, ik('refresh', 18), L('Znovu')),
-      smiKopirovatHesla() ? h('button', { type: 'button', class: 'btn', onclick: () => kopiruj(aktualni, L('Heslo zkopírováno')) }, ik('copy', 18), L('Kopírovat')) : null,
-      onPouzij ? h('button', { type: 'button', class: 'btn primarni', onclick: () => onPouzij(aktualni) }, ik('check', 18), L('Použít')) : null),
-    volby);
+      smiKopirovatHesla() ? h('button', { type: 'button', class: 'btn', onclick: () => { zapisGen(aktualni); kopiruj(aktualni, L('Heslo zkopírováno')); kresliHist(); } }, ik('copy', 18), L('Kopírovat')) : null,
+      onPouzij ? h('button', { type: 'button', class: 'btn primarni', onclick: () => { zapisGen(aktualni); onPouzij(aktualni); } }, ik('check', 18), L('Použít')) : null),
+    volby, hist);
 }
 
 function vyberHeslo() {
@@ -346,4 +357,27 @@ function sekceGenerator() {
     h('h1', null, L('Generátor hesel')),
     h('p', { class: 'drobne' }, L('Hesla vznikají kryptograficky bezpečnou náhodou přímo v zařízení.')),
     genPanel(null)));
+}
+
+// Wi‑Fi jako QR kód: telefon návštěvy se připojí naskenováním fotoaparátem
+function wifiQR(p) {
+  const esc = (x) => String(x || '').replace(/([\\;,:"])/g, '\\$1');
+  const zab = String(p.f['Zabezpečení'] || '').toUpperCase();
+  const typ = !p.f.Password || /OTEV|OPEN|ŽÁDN|NONE/.test(zab) ? 'nopass' : zab.includes('WEP') ? 'WEP' : 'WPA';
+  const skryta = /^(ano|yes|true)$/i.test(String(p.f['Skrytá síť'] || ''));
+  const data = 'WIFI:T:' + typ + ';S:' + esc(p.f.SSID) + ';' + (typ === 'nopass' ? '' : 'P:' + esc(p.f.Password) + ';') + (skryta ? 'H:true;' : '') + ';';
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+  const qr = qrcode(0, 'M'); qr.addData(data, 'Byte'); qr.make();
+  const obr = h('div', { class: 'qr-obr', role: 'img', 'aria-label': L('QR kód sítě {0}', p.f.SSID) });
+  obr.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true });
+  const d = dialog(h('div', { class: 'dlg-telo qr-dlg' },
+    h('h2', null, p.f.SSID), obr,
+    h('p', { class: 'drobne' }, L('Naskenuj fotoaparátem telefonu a připojíš se bez opisování hesla.')),
+    h('div', { class: 'akce' }, h('button', { class: 'btn primarni', onclick: () => d.close() }, L('Zavřít')))));
+}
+
+// historie generátoru: jen v paměti, smaže se při zamknutí
+function zapisGen(heslo) {
+  if (!heslo) return;
+  S.genHistorie = [{ heslo, cas: Date.now() }, ...(S.genHistorie || []).filter((x) => x.heslo !== heslo)].slice(0, 10);
 }

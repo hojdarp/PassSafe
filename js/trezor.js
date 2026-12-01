@@ -47,7 +47,8 @@
       const t = new Trezor(db);
       const kos = t.kos();
       if (kos) kos.name = 'Koš';
-      Kat.nastav(null);
+      Kat.nastav(Kat.vychoziNove());
+      t.nastavData(META_KAT, { seznam: Kat.seznam() });
       for (const k of Kat.seznam()) t.skupina(k.id);
       return t;
     }

@@ -40,7 +40,7 @@
   }
 
   function fraze(o) {
-    const slova = window.PS_SLOVA;
+    const slova = (window.PS_Jazyk && PS_Jazyk.jazyk !== 'cs' && window.PS_SLOVA_EN) || window.PS_SLOVA;
     const pocet = Math.max(3, Math.min(12, o.slov | 0));
     const out = [];
     for (let i = 0; i < pocet; i++) {

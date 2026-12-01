@@ -47,7 +47,7 @@ async function zamkni(zprava) {
   clearTimeout(syncTimer);
   clearTimeout(zamekTimer);
   vymazRelaci();
-  S.uniky = null; S.vyber = null;
+  S.uniky = null; S.vyber = null; S.genHistorie = null;
   S.trezor = null;
   S.vybrana = null;
   S.filtr = { typ: 'vse', stitek: null, fav: false, q: '', problem: null };

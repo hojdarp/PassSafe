@@ -211,8 +211,11 @@ async function obrazovkaZamceno(zprava) {
     form,
     h('p', { class: 'drobne' }, L('Naposledy uloženo ') + datum(ulozeny.cas, true))
   );
-  if (otisk && !zprava) setTimeout(() => { if (!S.trezor && document.body.contains(otisk)) odemkniOtiskem(); }, 300);
-  else if (!matchMedia('(pointer: coarse)').matches) inp.focus();
+  // čtečka otisku se spustí sama, jakmile je aplikace na obrazovce (i po zamčení na pozadí)
+  if (otisk) {
+    const spust = () => { if (document.visibilityState !== 'visible') return; document.removeEventListener('visibilitychange', spust); setTimeout(() => { if (!S.trezor && document.body.contains(otisk)) odemkniOtiskem(); }, 300); };
+    if (document.visibilityState === 'visible') spust(); else document.addEventListener('visibilitychange', spust);
+  } else if (!matchMedia('(pointer: coarse)').matches) inp.focus();
 }
 
 async function importuj(soubor, novy) {

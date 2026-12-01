@@ -153,8 +153,8 @@ function zachrannyList() {
 function kartaDisk() {
   const zap = syncZapnuto();
   const cidInp = h('input', { class: 'inp mono', id: 'cid-nast', value: S.nastaveni.googleClientId || '', placeholder: L('….apps.googleusercontent.com'), spellcheck: 'false', autocomplete: 'off' });
-  const cidCast = S.cidZeSouboru ? null : h('details', { class: 'rozbal', open: !maClientId() },
-    h('summary', null, L('ID klienta Google') + (maClientId() ? L(' (nastaveno)') : L(' – chybí'))),
+  const cidCast = S.cidZeSouboru || window.PS_Nativ ? null : h('details', { class: 'rozbal', open: !maClientId() },
+    h('summary', null, L('Pokročilé: ID klienta Google') + (maClientId() ? L(' (nastaveno)') : L(' – chybí'))),
     h('p', { class: 'drobne' }, L('V Google Cloud (projekt PassSAFE) vytvoř ID klienta OAuth typu Webová aplikace. Povolený původ JavaScriptu: '),
       h('code', null, location.origin), L(', URI přesměrování: '), h('code', null, Disk.redirectUri()), '.'),
     h('div', { class: 'f-radek' }, cidInp, h('button', { class: 'btn', onclick: async () => {

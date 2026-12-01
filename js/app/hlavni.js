@@ -134,7 +134,12 @@ function vykresli() {
   }
 
   const spodni = h('nav', { class: 'spodni', 'aria-label': L('Navigace') },
-    NAV.filter((n) => n.id !== 'generator').map((n) => h('button', { class: 'spodni-pol' + (S.sekce === n.id || (n.id === 'trezor' && S.sekce === 'kos') ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik, 22), h('span', null, n.txt))));
+    [...NAV.filter((n) => n.id !== 'generator')].flatMap((n) => n.id === 'nastaveni' ? [{ id: 'oblibene', txt: L('Oblíbené'), ik: 'star' }, n] : [n]).map((n) => {
+      const akt = n.id === 'oblibene' ? S.sekce === 'trezor' && S.filtr.fav : S.sekce === n.id && !(n.id === 'trezor' && S.filtr.fav) || (n.id === 'trezor' && S.sekce === 'kos');
+      const klik = n.id === 'oblibene' ? () => { jdi('trezor'); S.filtr.typ = 'vse'; S.filtr.fav = true; vykresli(); }
+        : n.id === 'trezor' ? () => { jdi('trezor'); if (S.filtr.fav) { S.filtr.fav = false; vykresli(); } } : () => jdi(n.id);
+      return h('button', { class: 'spodni-pol' + (akt ? ' aktivni' : ''), onclick: klik }, ik(n.ik, 22), h('span', null, n.txt));
+    }));
 
   const prechod = [];
   if (S.vstup) S.vstupDo = Date.now() + 350;
@@ -147,7 +152,8 @@ function vykresli() {
   pozadi(S.sekce === 'trezor' ? 'seznam' : 'jine');
   const horni = h('header', { class: 'horni-radek' },
     h('span', { class: 'horni-logo' }, ik('shield', 16), h('b', null, 'PassSAFE'), h('small', null, 'v' + VERZE)),
-    h('span', { class: 'horni-pocet' }, pocetText(S.trezor.polozky(false).length)));
+    h('span', { class: 'horni-vpravo' }, h('span', { class: 'horni-pocet' }, pocetText(S.trezor.polozky(false).length)),
+      h('button', { class: 'horni-zamek', 'aria-label': L('Zamknout'), title: L('Zamknout'), onclick: () => zamkni() }, ik('lock', 18))));
   app.replaceChildren(h('div', { class: 'rozlozeni sekce-' + S.sekce + (S.vybrana ? ' s-detailem' : '') + (S.klid ? ' klid' : '') + (prechod.length && !S.klid ? ' ' + prechod.join(' ') : '') }, horni, bocni, obsah, spodni));
   naplanujNahoru();
   if (animSkore && !bezPohybu()) {
@@ -247,7 +253,7 @@ function sekcePrehled(polozky) {
   const dlazdice = (klic, n, txt, ikona) => h('button', { class: 'prehled-dlazdice' + (n ? ' je' : ''), disabled: !n, onclick: () => otevriFiltr(klic) },
     ik(ikona, 20), h('b', null, String(n)), h('span', null, txt));
   const radekPolozky = (p, pod) => h('button', { class: 'prehled-polozka', onclick: () => otevriPolozku(p) },
-    h('span', { class: 'avatar' }, ik(Kat.def(p.type).ikona, 18)),
+    avatarPolozky(p),
     h('span', { class: 'polozka-text' }, h('span', { class: 'polozka-nazev' }, p.title || L('Bez názvu')), h('span', { class: 'polozka-pod' }, pod)));
 
   const obl = polozky.filter((p) => p.fav).sort((x, y) => x.title.localeCompare(y.title, 'cs')).slice(0, 6);
@@ -263,12 +269,15 @@ function sekcePrehled(polozky) {
   const bannerDisk = bannerSync(polozky.length);
   return h('div', { class: 'obsah prehled' },
     bannerDisk ? h('div', { class: 'prehled-banner' }, bannerDisk) : null,
+    h('div', { class: 'prehled-hledat' }, ik('search', 18), h('input', {
+      type: 'search', class: 'inp', placeholder: L('Hledat v trezoru…'), 'aria-label': L('Hledat v trezoru'),
+      oninput: (e) => { S.filtr.q = e.target.value; S.filtr.typ = 'vse'; S.filtr.fav = false; S.filtr.stitek = null; S.filtr.problem = null; jdi('trezor'); const i = $('#hledat'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+    })),
     h('section', { class: 'karta prehled-hlava' },
       h('div', null, h('h1', null, L('Přehled')), h('p', { class: 'drobne' }, pocetText(polozky.length) + L(' v trezoru'))),
       h('div', { class: 'akce' },
         h('button', { class: 'btn primarni', onclick: () => novaPolozka() }, ik('plus', 18), L('Nová položka')),
-        h('button', { class: 'btn', onclick: () => jdi('generator') }, ik('dice', 18), L('Generátor')),
-        h('button', { class: 'btn', onclick: () => zamkni() }, ik('lock', 18), L('Zamknout')))),
+        h('button', { class: 'btn', onclick: () => jdi('generator') }, ik('dice', 18), L('Generátor')))),
 
     h('section', { class: 'karta prehled-bezpecnost' },
       h('h2', null, L('Bezpečnost hesel')),
@@ -331,21 +340,21 @@ function sekceTrezor(polozky) {
       h('div', { class: 'hlavicka-radek' }, hledani,
         h('button', { class: 'btn primarni pc-jen', 'aria-label': L('Přidat položku'), onclick: () => novaPolozka() }, ik('plus', 18), L('Nová')),
         syncTlacitko('mobil-jen ikonove'),
-        prepinacTematu('mobil-jen'),
-        h('button', { class: 'btn ikonove mobil-jen', 'aria-label': L('Zamknout'), title: L('Zamknout'), onclick: () => zamkni() }, ik('lock'))),
+        prepinacTematu('mobil-jen')),
       cipy, stitkyEl,
       S.filtr.problem ? h('div', { class: 'filtr-problem' }, ik('alert', 16), PROBLEM_TXT[S.filtr.problem],
         h('button', { class: 'btn male', onclick: () => { S.filtr.problem = null; vykresli(); } }, L('Zrušit filtr'))) : null,
-      h('div', { class: 'radek-info' }, h('span', { id: 'pocet-vysledku' }, pocetText(vysledky.length)),
+      h('div', { class: 'radek-info' }, h('span', { id: 'pocet-vysledku' }, filtrAktivni() ? pocetText(vysledky.length) : ''),
         h('button', { class: 'btn male vybrat-tl' + (S.vyber ? ' aktivni' : ''), onclick: () => { S.vyber = S.vyber ? null : new Set(); S.vybrana = null; vykresli(); } }, ik('check', 16), S.vyber ? L('Zrušit výběr') : L('Vybrat')), razeni),
       hromadnaLista(vysledky)),
-    bannerSync(polozky.length),
     seznam,
     h('button', { class: 'fab', 'aria-label': L('Přidat položku'), onclick: () => novaPolozka() }, ik('plus', 28)));
 
   const detail = h('section', { class: 'sloupec-detail' }, S.vybrana ? detailPolozky(S.vybrana) : prazdnyDetail(polozky.length));
   return h('div', { class: 'obsah dva-sloupce' }, sloupec, detail);
 }
+
+const filtrAktivni = () => !!(S.filtr.q || S.filtr.typ !== 'vse' || S.filtr.fav || S.filtr.stitek || S.filtr.problem);
 
 function pocetText(n) {
   return Lpocet(n, ['položka', 'položky', 'položek']);
@@ -354,7 +363,7 @@ function pocetText(n) {
 function prekresliSeznam(polozky) {
   const v = filtruj(polozky);
   naplnSeznam($('#seznam'), v, polozky.length);
-  $('#pocet-vysledku').textContent = pocetText(v.length);
+  $('#pocet-vysledku').textContent = filtrAktivni() ? pocetText(v.length) : '';
 }
 
 function naplnSeznam(ul, vysledky, celkem) {
@@ -370,7 +379,7 @@ function naplnSeznam(ul, vysledky, celkem) {
     ul.append(h('li', { class: 'polozka' + (S.vybrana === p.id && !S.vyber ? ' vybrana' : '') + (vyb ? ' oznacena' : '') },
       S.vyber ? h('input', { type: 'checkbox', class: 'vyber-box', checked: vyb, 'aria-label': L('Vybrat ') + p.title, onchange: () => { prepniVyber(p.id); } }) : null,
       h('button', { class: 'polozka-hlavni', onclick: () => { if (S.vyber) { prepniVyber(p.id); return; } S.vybrana = p.id; vykresli(); } },
-        h('span', { class: 'avatar', 'aria-hidden': 'true' }, ik(def.ikona)),
+        avatarPolozky(p),
         h('span', { class: 'polozka-text' },
           h('span', { class: 'polozka-nazev' }, p.fav ? ik('star', 14, 'hvezdicka') : null, p.title || L('Bez názvu')),
           h('span', { class: 'polozka-pod' }, podtitul(p) || L(def.nazev)))),
@@ -411,4 +420,13 @@ function prazdnyDetail(pocet) {
     ik('shield', 72),
     h('p', null, pocet ? L('Vyber položku ze seznamu.') : L('Začni přidáním první položky.')),
     h('button', { class: 'btn primarni', onclick: () => novaPolozka() }, ik('plus', 18), L('Nová položka')));
+}
+
+// barevný kroužek s počátečním písmenem názvu (bez stahování ikon webů)
+function avatarPolozky(p, velky) {
+  const t = String(p.title || '').trim();
+  const m = t.match(/[\p{L}\p{N}]/u);
+  if (!m) return h('span', { class: 'avatar' + (velky ? ' velky' : ''), 'aria-hidden': 'true' }, ik(Kat.def(p.type).ikona, velky ? 26 : 20));
+  let x = 0; for (const c of t.toLowerCase()) x = (x * 31 + c.codePointAt(0)) >>> 0;
+  return h('span', { class: 'avatar pismeno' + (velky ? ' velky' : ''), style: '--h:' + (x % 12) * 30, 'aria-hidden': 'true' }, m[0].toUpperCase());
 }

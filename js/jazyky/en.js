@@ -1,6 +1,18 @@
 /* PassSAFE – anglické texty. Klíč = český text z kódu, hodnota = překlad. */
 window.PS_JAZYKY = window.PS_JAZYKY || {};
 window.PS_JAZYKY.en = {
+ "Hledat v trezoru…": "Search the vault…",
+ "Hledat v trezoru": "Search the vault",
+ " (kopie)": " (copy)",
+ "Duplikovat": "Duplicate",
+ "QR kód": "QR code",
+ "QR kód sítě {0}": "QR code of network {0}",
+ "Naskenuj fotoaparátem telefonu a připojíš se bez opisování hesla.": "Scan it with a phone camera to connect without typing the password.",
+ "Historie generátoru ({0})": "Generator history ({0})",
+ "Hesla, která jsi zkopíroval nebo použil. Drží se jen do zamknutí trezoru.": "Passwords you copied or used. Kept only until the vault locks.",
+ "mezera": "space",
+ "nic": "none",
+ "Pokročilé: ID klienta Google": "Advanced: Google client ID",
  "Co je nového (seznam změn)": "What's new (changelog)",
  "Seznam změn": "Changelog",
  "Seznam změn se nepodařilo načíst": "Could not load the changelog",
@@ -414,7 +426,7 @@ window.PS_JAZYKY.en = {
  " Oblíbená položka": " Favorite item",
  "{0} · {1} bitů náhody": "{0} · {1} bits of entropy",
  "Heslo ze znaků": "Character password",
- "Fráze z českých slov": "Passphrase from Czech words",
+ "Fráze z českých slov": "Passphrase from English words",
  "Délka ": "Length ",
  "Velká písmena A–Z": "Uppercase A–Z",
  "Malá písmena a–z": "Lowercase a–z",
