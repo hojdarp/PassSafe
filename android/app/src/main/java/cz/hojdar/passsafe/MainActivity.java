@@ -2,10 +2,16 @@ package cz.hojdar.passsafe;
 
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
+import android.webkit.WebView;
+import android.widget.Toast;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private long posledniZpet = 0;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativPlugin.class);
@@ -14,5 +20,18 @@ public class MainActivity extends BridgeActivity {
         View obal = (View) getBridge().getWebView().getParent();
         if (obal != null) obal.setBackgroundColor(Color.parseColor("#141417"));
         getWindow().getDecorView().setBackgroundColor(Color.parseColor("#141417"));
+
+        // Systémové Zpět: nejdřív zpět v aplikaci; na začátku ukončit až druhým stiskem do 2 s.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView wv = getBridge().getWebView();
+                if (wv != null && wv.canGoBack()) { wv.goBack(); return; }
+                long ted = SystemClock.elapsedRealtime();
+                if (ted - posledniZpet < 2000) { finish(); return; }
+                posledniZpet = ted;
+                Toast.makeText(MainActivity.this, "Pro ukončení stiskni Zpět ještě jednou", Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 }

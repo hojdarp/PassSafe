@@ -19,14 +19,20 @@ function restartZamku() {
   prodluzRelaci();
 }
 ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => window.addEventListener(ev, restartZamku, { passive: true }));
-document.addEventListener('visibilitychange', () => {
+// skryto = jiné okno/karta (web) nebo aplikace v pozadí (mobilní aplikace: událost „pause“ z Capacitoru)
+let naPozadi = false;
+function zmenaViditelnosti(skryto) {
+  naPozadi = skryto;
   if (!S.trezor || S.venku) return;
-  if (document.hidden) {
-    if (S.nastaveni.zamykatHned) S.ukladani.finally(() => { if (document.hidden && !S.venku) zamkni(); });
+  if (skryto) {
+    if (S.nastaveni.zamykatHned) S.ukladani.finally(() => { if (naPozadi && !S.venku) zamkni(); });
   } else if (zamekTermin && Date.now() >= zamekTermin) {
     zamkni('Trezor se zamkl po nečinnosti');
   }
-});
+}
+document.addEventListener('visibilitychange', () => zmenaViditelnosti(document.hidden));
+document.addEventListener('pause', () => zmenaViditelnosti(true));
+document.addEventListener('resume', () => zmenaViditelnosti(false));
 // během přihlášení Google nebo přiložení prstu se aplikace na chvíli skryje – to není důvod zamykat
 async function venku(fn) {
   S.venku++;
@@ -47,7 +53,8 @@ async function zamkni(zprava) {
   S.filtr = { typ: 'vse', stitek: null, fav: false, q: '', problem: null };
   S.sekce = 'prehled';
   S.navKlic = null; S.navHloubka = 0;
-  document.querySelectorAll('dialog').forEach((d) => d.remove());
+  // zavřít (ne jen odebrat), aby čekající dotazy dostaly odpověď „zrušeno“ a nic nezůstalo viset
+  document.querySelectorAll('dialog').forEach((d) => { if (d.open) d.close(); d.remove(); });
   S.zamykani = true;
   await obrazovkaZamceno(zprava);
   S.zamykani = false;
@@ -139,7 +146,7 @@ function sClientId(pokracuj) {
 }
 
 // ------------------------------------------------------------ synchronizace s Google Diskem
-let syncTimer = null, syncBezi = null;
+let syncTimer = null, syncBezi = null, syncZacatek = 0;
 const syncZapnuto = () => !!(S.sync && S.sync.zapnuto);
 
 async function ulozSync(zmena) {
@@ -227,7 +234,8 @@ async function sloucVzdalene(trezor, bytes, tiche, prvni) {
 function synchronizuj(o) {
   o = o || {};
   if (syncBezi) return syncBezi;
-  syncBezi = (async () => {
+  syncZacatek = Date.now();
+  const tento = (async () => {
     const b = backend();
     if (!b || !S.trezor) return;
     if (!(await Disk.maToken())) {
@@ -301,17 +309,23 @@ function synchronizuj(o) {
       stavSync(e.message === 'NEDOSTUPNE' ? 'offline' : 'chyba', txt);
       if (o.rucne) toast(txt, 'chyba');
     } finally {
-      syncBezi = null;
+      if (syncBezi === tento) syncBezi = null;
     }
   })();
-  return syncBezi;
+  syncBezi = tento;
+  return tento;
 }
 
 // tlačítko stavu synchronizace; když vypršelo přihlášení, klepnutí otevře přihlášení Google
 // Ruční synchronizace: vždy ukáže, co se stalo (přihlášení, průběh, výsledek nebo chyba).
 function klikSync(e) {
   const tl = e && e.currentTarget && e.currentTarget.tagName === 'BUTTON' ? e.currentTarget : null;
-  if (syncBezi) { toast('Synchronizace už probíhá…'); return; }
+  if (syncBezi) {
+    if (document.querySelector('dialog[open]')) { toast('Nejdřív dokonči otevřené okno'); return; }
+    // pojistka: synchronizace, která visí přes minutu, se zahodí a spustí znovu
+    if (Date.now() - syncZacatek < 60000) { toast('Synchronizace už probíhá…'); return; }
+    syncBezi = null;
+  }
   const potrebaPrihlasit = (S.syncStav && S.syncStav.st === 'prihlasit') || !Disk.tokenTed();
   const hotovo = () => { if (tl) { tl.disabled = false; tl.classList.remove('bezi'); } };
   if (tl) { tl.disabled = true; tl.classList.add('bezi'); }

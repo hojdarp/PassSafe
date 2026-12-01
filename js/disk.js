@@ -101,7 +101,8 @@
     opt = opt || {};
     let r;
     try {
-      r = await fetch(url, Object.assign({ cache: 'no-store' }, opt, {
+      // bez odpovědi do 60 s = nedostupné (jinak by synchronizace mohla viset donekonečna)
+      r = await fetch(url, Object.assign({ cache: 'no-store', signal: AbortSignal.timeout(60000) }, opt, {
         headers: Object.assign({ Authorization: 'Bearer ' + token.access }, opt.headers || {})
       }));
     } catch (e) {

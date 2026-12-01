@@ -10,7 +10,7 @@ const G = window.PS_Generator;
 const Disk = window.PS_Disk;
 const Bio = window.PS_Bio;
 const CFG = window.PS_CONFIG || (window.PS_CONFIG = {});
-const VERZE = '2.6.3';
+const VERZE = '2.6.5';
 
 const TEMATA = {
   d: [['grafit', 'Grafit', '#0e0e10', '#18181b', '#e4e4e7'], ['pulnoc', 'Půlnoc', '#0a1020', '#111a2e', '#60a5fa'], ['les', 'Les', '#0b130f', '#122019', '#4ade80'], ['lilek', 'Lilek', '#120e1a', '#1b1527', '#c4a5fb'], ['jantar', 'Jantar', '#14110d', '#1e1a14', '#fbbf24']],
@@ -87,6 +87,36 @@ function dialog(obsah, opt) {
   d.showModal();
   return d;
 }
+
+// ---- výběr ve vzhledu aplikace místo systémového rozbalovacího okna (všechny <select> v aplikaci)
+function nahradSelect(sel) {
+  if (sel.classList.contains('nahrazeny') || sel.multiple) return;
+  sel.classList.add('nahrazeny');
+  const tl = h('button', { type: 'button', class: (sel.className.replace('nahrazeny', '') + ' vyber-tl').trim(), 'aria-haspopup': 'dialog' });
+  const popis = () => {
+    const o = sel.options[sel.selectedIndex];
+    tl.replaceChildren(h('span', null, o ? o.textContent : '—'), ik('down', 16));
+    tl.setAttribute('aria-label', (sel.getAttribute('aria-label') || '') + ': ' + (o ? o.textContent : ''));
+    tl.disabled = sel.disabled; tl.hidden = sel.hidden;
+  };
+  popis();
+  sel.addEventListener('change', popis);
+  if (sel.id) { tl.id = sel.id + '-tl'; const l = document.querySelector('label[for="' + sel.id + '"]'); if (l) l.htmlFor = tl.id; }
+  tl.addEventListener('click', () => {
+    popis();
+    const d = dialog(h('div', { class: 'dlg-telo' },
+      h('h2', null, sel.getAttribute('aria-label') || 'Vyber'),
+      h('div', { class: 'vyber-seznam', role: 'listbox' }, Array.from(sel.options).filter((o) => !o.hidden).map((o) => h('button', {
+        type: 'button', class: 'vyber-moznost' + (o.selected ? ' aktivni' : ''), role: 'option', 'aria-selected': String(o.selected), disabled: o.disabled,
+        onclick: () => { d.close(); if (sel.value !== o.value) { sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); sel.dispatchEvent(new Event('input', { bubbles: true })); } popis(); }
+      }, o.textContent, o.selected ? ik('check', 18) : null))),
+      h('div', { class: 'akce' }, h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Zrušit'))));
+    const a = d.querySelector('.vyber-moznost.aktivni'); if (a) a.focus();
+  });
+  sel.after(tl);
+}
+new MutationObserver(() => document.querySelectorAll('select:not(.nahrazeny)').forEach(nahradSelect))
+  .observe(document.documentElement, { childList: true, subtree: true });
 
 function potvrd(nadpis, text, tlacitko, nebezpecne) {
   return new Promise((res) => {

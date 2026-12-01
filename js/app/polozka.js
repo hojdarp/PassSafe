@@ -183,9 +183,9 @@ function polePrvek(d, hodnota) {
   }
   if (d.kind === 'password') {
     prvky.push(h('button', {
-      type: 'button', class: 'btn ikonove', 'aria-label': 'Vygenerovat heslo', title: 'Vygenerovat heslo',
+      type: 'button', class: 'btn gen-tl', 'aria-label': 'Vygenerovat heslo', title: 'Otevře generátor hesel',
       onclick: async () => { const v = await vyberHeslo(); if (v) { inp.value = v; inp.classList.remove('tajne'); inp.dispatchEvent(new Event('input')); } }
-    }, ik('dice')));
+    }, ik('dice', 18), h('span', null, 'Generovat')));
   }
   inp.addEventListener('input', () => { const b = inp.closest('.f-pole'); if (b) { b.classList.remove('spatne'); b.querySelector('.f-chyba').textContent = ''; } });
   return h('div', { class: 'f-pole' },

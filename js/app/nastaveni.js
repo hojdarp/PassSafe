@@ -175,6 +175,8 @@ function kartaDisk() {
     cidCast);
 }
 
+const ZAMEK_HNED = window.PS_Nativ ? 'Zamknout hned po přepnutí do jiné aplikace' : 'Zamknout hned při přepnutí do jiného okna';
+
 // ---------------- nastavení: kategorie
 function kartaKategorie() {
   const seznam = Kat.seznam();
@@ -272,7 +274,8 @@ function editorKategorie(puv) {
   },
   h('h2', null, puv ? 'Upravit kategorii' : 'Nová kategorie'),
   h('div', { class: 'f-pole' }, h('label', { for: 'k-nazev' }, 'Název'), nazev),
-  h('div', { class: 'f-pole' }, h('div', { class: 'f-label' }, 'Ikona'), ikony),
+  h('div', { class: 'f-pole' }, h('div', { class: 'f-label' }, 'Ikona'), ikony,
+    h('button', { type: 'button', class: 'odkaz ikony-dalsi', onclick: (e) => { const v = ikony.classList.toggle('vse'); e.currentTarget.textContent = v ? 'Méně ikon' : 'Další ikony…'; } }, 'Další ikony…')),
   h('div', { class: 'zaklad-pole' }, 'Základní pole (vždy): Název, Uživatelské jméno, E-mail, Heslo, Poznámka'),
   h('div', { class: 'f-pole' }, h('div', { class: 'f-label' }, 'Pole navíc'), poleBox,
     h('button', { type: 'button', class: 'btn male', onclick: () => { pridej({ kind: 'text' }); kresliPole(); radky[radky.length - 1].el.querySelector('input').focus(); } }, ik('plus', 16), 'Přidat pole')),
@@ -426,10 +429,11 @@ function sekceNastaveni() {
     zabezpeceni: () => [h('section', { class: 'karta' }, h('h2', null, 'Odemykání a zamykání'),
       radekOtisk(),
       vyber('zamekMin', [[1, '1 minuta'], [5, '5 minut'], [15, '15 minut'], [30, '30 minut'], [0, 'Nikdy']], 'Zamknout po nečinnosti'),
-      h('div', { class: 'nast-radek' }, h('span', null, 'Zamknout hned při přepnutí do jiného okna'), prepinac(!!n.zamykatHned, (v) => zmen('zamykatHned', v), 'Zamknout hned při přepnutí do jiného okna')),
-      h('p', { class: 'drobne' }, 'Vypnuto: trezor se zamkne až po nastavené době nečinnosti, i když mezitím přepneš do jiného okna nebo aplikace. Heslo nebo otisk se pak chce jen při spuštění a po nečinnosti.'),
-      h('div', { class: 'nast-radek' }, h('span', null, 'Zůstat odemčený po obnovení stránky'), prepinac(n.pamatovatObnoveni !== false, async (v) => { await zmen('pamatovatObnoveni', v); if (!v) vymazRelaci(); else if (S.trezor) toast('Platí od příštího odemčení'); }, 'Zůstat odemčený po obnovení stránky')),
-      h('p', { class: 'drobne' }, 'Po obnovení stránky (F5) zůstane trezor odemčený až do konce nastavené doby nečinnosti. Platí jen v této kartě prohlížeče; po jejím zavření, zamknutí nebo vypršení doby se heslo chce znovu.'),
+      h('div', { class: 'nast-radek' }, h('span', null, ZAMEK_HNED), prepinac(!!n.zamykatHned, (v) => zmen('zamykatHned', v), ZAMEK_HNED)),
+      h('p', { class: 'drobne' }, 'Vypnuto: trezor se zamkne až po nastavené době nečinnosti, i když mezitím přepneš do ' + (window.PS_Nativ ? 'jiné aplikace' : 'jiného okna nebo aplikace') + '. Heslo nebo otisk se pak chce jen při spuštění a po nečinnosti.'),
+      // v mobilní aplikaci se stránka neobnovuje, volba tam nemá smysl
+      window.PS_Nativ ? null : h('div', { class: 'nast-radek' }, h('span', null, 'Zůstat odemčený po obnovení stránky'), prepinac(n.pamatovatObnoveni !== false, async (v) => { await zmen('pamatovatObnoveni', v); if (!v) vymazRelaci(); else if (S.trezor) toast('Platí od příštího odemčení'); }, 'Zůstat odemčený po obnovení stránky')),
+      window.PS_Nativ ? null : h('p', { class: 'drobne' }, 'Po obnovení stránky (F5) zůstane trezor odemčený až do konce nastavené doby nečinnosti. Platí jen v této kartě prohlížeče; po jejím zavření, zamknutí nebo vypršení doby se heslo chce znovu.'),
       h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zmenaHesla }, ik('key', 18), 'Změnit hlavní heslo'))),
     h('section', { class: 'karta' }, h('h2', null, 'Schránka'),
       h('div', { class: 'nast-radek' }, h('span', null, 'Kopírování hesel do schránky'), prepinac(smiKopirovatHesla(), async (v, el) => {
@@ -440,7 +444,7 @@ function sekceNastaveni() {
       h('p', { class: 'drobne' }, 'Týká se hesel, PINů, čísel karet a dalších skrytých polí. Jméno, e-mail nebo adresu jde kopírovat vždy.'),
       vyber('schrankaS', [[15, '15 s'], [30, '30 s'], [60, '60 s'], [0, 'Nemazat']], 'Smazat schránku po'))],
 
-    sync: () => [kartaDisk()],
+    sync: () => [kartaDisk(), ...SEKCE.zalohy()],
     kategorie: () => [kartaKategorie()],
 
     zalohy: () => [h('section', { class: 'karta' }, h('h2', null, 'Zálohy'),
@@ -482,12 +486,11 @@ function sekceNastaveni() {
   const OBLASTI = [
     ['vzhled', 'Vzhled', 'tema_auto', 'Režim, barevná témata, živý vzhled, obrázek na pozadí', { auto: 'Podle zařízení', light: 'Světlý', dark: 'Tmavý' }[n.motiv] || ''],
     ['zabezpeceni', 'Zabezpečení', 'shield', 'Otisk prstu, automatické zamykání, schránka, hlavní heslo', zamek],
-    ['sync', 'Synchronizace', 'sync', 'Google Disk, účet a ruční synchronizace', syncTxt],
+    ['sync', 'Synchronizace a zálohy', 'sync', 'Google Disk, soubor na PC, stažení zálohy, historie verzí, záchranný list, import a export', syncTxt],
     ['kategorie', 'Kategorie', 'folder', 'Úprava, přidání a řazení kategorií a jejich polí', Kat.seznam().length + ' kategorií'],
-    ['zalohy', 'Zálohy a import', 'download', 'Soubor na PC, stažení zálohy, historie verzí, záchranný list, import z CSV', ''],
     ['trezor', 'O trezoru', 'lock', 'Informace o trezoru, soukromí, smazání z tohoto zařízení', 'PassSAFE ' + VERZE]
   ];
-  const KRATKE = { zabezpeceni: 'Ochrana', sync: 'Sync', zalohy: 'Zálohy' };
+  const KRATKE = { zabezpeceni: 'Ochrana', sync: 'Sync a zálohy' };
   const akt = OBLASTI.find((o) => o[0] === S.nastSekce);
   if (!akt) {
     return h('div', { class: 'obsah jeden-sloupec' },

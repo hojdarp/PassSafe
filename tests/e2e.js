@@ -111,13 +111,13 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   ok(verzeA >= 2, 'automatická synchronizace po změnách, verze na Disku ' + verzeA);
 
   // import CSV (aWallet) s mapováním
-  await p.click('.nav-pol:has-text("Nastavení")'); await p.click('.nast-oblast:has-text("Zálohy a import")');
+  await p.click('.nav-pol:has-text("Nastavení")'); await p.click('.nast-oblast:has-text("Synchronizace a zálohy")');
   await p.locator('input[type=file][accept^=".csv"]').setInputFiles([
     { name: 'Web Accounts.csv', mimeType: 'text/csv', buffer: Buffer.from('Description,Username,Password,Web Site,Note\nSeznam,pepa,"s,""tajne",https://seznam.cz,"rad1\nrad2"\nRouter obývák,admin,router-pw,,\n') },
     { name: 'Credit Cards.csv', mimeType: 'text/csv', buffer: Buffer.from('Card name,Card Number,Holder,Expiration,Security Code,Pin,Note\nVisa Fio,4111 1111 1111 1111,Jan Novak,12/29,123,1234,\n') }]);
   await p.waitForSelector('dialog .map-soubor');
   ok(await p.locator('dialog .map-soubor').count() === 2 && await p.locator('dialog select[aria-label="Sloupec Password"]').inputValue() === 'pass', 'CSV: mapování předvyplněno');
-  await p.locator('dialog select[aria-label="Sloupec Note"]').first().selectOption('vlastni');
+  await p.locator('dialog select[aria-label="Sloupec Note"]').first().evaluate((s, v) => { s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, 'vlastni');
   await p.screenshot({ path: SH + 'pc-import-csv.png', fullPage: true });
   await p.click('dialog button:has-text("Pokračovat")');
   await p.waitForSelector('dialog:has-text("Naimportovat")');
@@ -188,7 +188,7 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   await p.locator('dialog .pole-def').nth(0).locator('input').first().fill('Číslo účtu');
   await p.click('dialog button:has-text("Přidat pole")');
   await p.locator('dialog .pole-def').nth(1).locator('input').first().fill('PIN do aplikace');
-  await p.locator('dialog .pole-def').nth(1).locator('select').selectOption('secret');
+  await p.locator('dialog .pole-def').nth(1).locator('select').evaluate((s, v) => { s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, 'secret');
   await p.screenshot({ path: SH + 'pc-kategorie-editor.png' });
   await p.click('dialog button:has-text("Uložit")');
   await p.waitForSelector('dialog', { state: 'detached' });
@@ -393,8 +393,12 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   await p.click('.nav-pol:has-text("Nastavení")'); await p.click('.nast-oblast:has-text("Vzhled")');
   await p.evaluate(() => document.querySelector('.obsah').scrollTo(0, 99999)); await p.waitForTimeout(200);
   await p.screenshot({ path: SH + 'pc-nav-dole.png' });
+  ok(await p.locator('.obsah > .nav-dolni .nav-nahoru.skryte').count() === 1, 'krátký obsah: bez Nahoru');
+  const vp0 = p.viewportSize(); await p.setViewportSize({ width: vp0.width, height: 420 }); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('.obsah').scrollTo(0, 99999)); await p.waitForTimeout(200);
   await p.click('.obsah > .nav-dolni .nav-nahoru'); await p.waitForTimeout(900);
-  ok(await p.waitForFunction(() => document.querySelector('.obsah').scrollTop < 2, null, { timeout: 4000 }).then(() => true, () => false), 'Nahoru odroluje na začátek');
+  ok(await p.waitForFunction(() => document.querySelector('.obsah').scrollTop < 2, null, { timeout: 4000 }).then(() => true, () => false), 'Nahoru odroluje na začátek (dlouhý obsah)');
+  await p.setViewportSize(vp0); await p.waitForTimeout(200);
   await p.screenshot({ path: SH + 'pc-nav-nahore.png' });
 
   await p.click('.nav-pol:has-text("Přehled")'); await p.waitForTimeout(500);
@@ -460,7 +464,7 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   await p.fill('#hlavni-heslo', HESLO); await p.click('button:has-text("Odemknout")'); await p.waitForSelector('.rozlozeni');
   // nastavení rozdělené na oblasti
   await p.click('.nav-pol:has-text("Nastavení")');
-  ok(await p.locator('.nast-oblast').count() === 6, 'nastavení: rozcestník se 6 oblastmi');
+  ok(await p.locator('.nast-oblast').count() === 5, 'nastavení: rozcestník s 5 oblastmi');
   await p.screenshot({ path: SH + 'pc-nast-rozcestnik.png' });
   await p.click('.nast-oblast:has-text("Zabezpečení")');
   ok(await p.locator('.nast-zalozka.aktivni:has-text("Ochrana")').count() === 1 && await p.locator('.schemata').count() === 0, 'zabezpečení samostatně');
@@ -468,18 +472,19 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   await p.click('.nast-zalozka:has-text("Zálohy")'); await p.click('.nav-horni .nav-zpet'); await p.waitForTimeout(300);
   ok(await p.locator('.nast-zalozka.aktivni:has-text("Ochrana")').count() === 1, 'Zpět mezi oblastmi');
   await p.click('.nast-drobecky .odkaz');
-  ok(await p.locator('.nast-oblast').count() === 6, 'drobečková navigace zpět na rozcestník');
+  ok(await p.locator('.nast-oblast').count() === 5, 'drobečková navigace zpět na rozcestník');
 
   // navigace na mobilu
   if (await m.locator('.rozlozeni').count()) {
-    await m.click('.spodni-pol:has-text("Trezor")'); await m.click('.spodni-pol:has-text("Generátor")');
+    ok(await m.locator('.spodni-pol:has-text("Generátor")').count() === 0, 'mobil: Generátor není ve spodním menu');
+    await m.click('.spodni-pol:has-text("Trezor")'); await m.click('.spodni-pol:has-text("Nastavení")'); await m.click('.nast-oblast:has-text("Vzhled")');
     await m.screenshot({ path: SH + 'm-nav-nahore.png' });
     await m.evaluate(() => window.scrollTo(0, 99999)); await m.waitForTimeout(200);
     await m.screenshot({ path: SH + 'm-nav-dole.png' });
-    ok(!(await m.locator('.obsah > .nav-dolni .nav-nahoru').isVisible()), 'mobil: bez tlačítka Nahoru');
-    await m.evaluate(() => window.scrollTo(0, 0)); await m.waitForTimeout(200);
+    await m.click('.obsah > .nav-dolni .nav-nahoru'); await m.waitForTimeout(900);
+    ok(await m.evaluate(() => window.scrollY) === 0, 'mobil: Nahoru u dlouhé stránky');
     await m.click('.nav-horni .nav-zpet'); await m.waitForTimeout(300);
-    ok(await m.locator('.rozlozeni.sekce-trezor').count() === 1, 'mobil: Zpět na Trezor');
+    ok(await m.locator('.nast-oblast').count() === 5, 'mobil: Zpět na rozcestník Nastavení');
     await m.screenshot({ path: SH + 'm-nav-trezor.png' });
     await m.click('.spodni-pol:has-text("Přehled")'); await m.waitForTimeout(500); await m.screenshot({ path: SH + 'm-prehled-stred.png' });
     await m.click('.spodni-pol:has-text("Nastavení")'); await m.screenshot({ path: SH + 'm-nast-rozcestnik.png' });

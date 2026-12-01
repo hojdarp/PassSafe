@@ -60,6 +60,27 @@ function nahoru(el) {
   for (let n = el; n && n !== document.body; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(n).overflowY)) n.scrollTo({ top: 0, behavior: 'smooth' });
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+// Nahoru jen tam, kde je obsah delší než dvě výšky obrazovky (přání uživatele 1. 12.)
+function aktualizujNahoru() {
+  document.querySelectorAll('.nav-nahoru').forEach((tl) => {
+    let kont = null;
+    for (let n = tl.parentElement; n && n !== document.body; n = n.parentElement) {
+      if (/auto|scroll/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 2) { kont = n; break; }
+    }
+    const vyska = kont ? kont.scrollHeight : document.documentElement.scrollHeight;
+    const okno = kont ? kont.clientHeight : window.innerHeight;
+    const kratke = vyska <= okno * 2;
+    tl.classList.toggle('skryte', kratke);
+    // krátká stránka: dolní lišta (Zpět + Nahoru) zmizí, Zpět zůstane jen nahoře
+    const lista = tl.closest('.nav-dolni');
+    if (lista) lista.classList.toggle('kratka', kratke && (!lista.querySelector('.nav-zpet') || !!document.querySelector('.nav-horni .nav-zpet, .hlavicka-radek .nav-zpet')));
+  });
+}
+let nahoruCeka = 0;
+const naplanujNahoru = () => { cancelAnimationFrame(nahoruCeka); nahoruCeka = requestAnimationFrame(aktualizujNahoru); };
+window.addEventListener('resize', naplanujNahoru);
+document.addEventListener('toggle', naplanujNahoru, true);
+
 function navDolni() {
   return h('div', { class: 'nav-dolni' }, S.sekce === 'prehled' ? null : tlZpet(),
     h('button', { class: 'btn nav-nahoru', title: 'Nahoru', 'aria-label': 'Nahoru', onclick: (e) => nahoru(e.currentTarget) }, ik('up', 18), h('span', null, 'Nahoru')));
@@ -113,7 +134,7 @@ function vykresli() {
   }
 
   const spodni = h('nav', { class: 'spodni', 'aria-label': 'Navigace' },
-    NAV.map((n) => h('button', { class: 'spodni-pol' + (S.sekce === n.id || (n.id === 'trezor' && S.sekce === 'kos') ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik, 22), h('span', null, n.txt))));
+    NAV.filter((n) => n.id !== 'generator').map((n) => h('button', { class: 'spodni-pol' + (S.sekce === n.id || (n.id === 'trezor' && S.sekce === 'kos') ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik, 22), h('span', null, n.txt))));
 
   const prechod = [];
   if (S.vstup) S.vstupDo = Date.now() + 350;
@@ -128,6 +149,7 @@ function vykresli() {
     h('span', { class: 'horni-logo' }, ik('shield', 16), h('b', null, 'PassSAFE'), h('small', null, 'v' + VERZE)),
     h('span', { class: 'horni-pocet' }, pocetText(S.trezor.polozky(false).length)));
   app.replaceChildren(h('div', { class: 'rozlozeni sekce-' + S.sekce + (S.vybrana ? ' s-detailem' : '') + (S.klid ? ' klid' : '') + (prechod.length && !S.klid ? ' ' + prechod.join(' ') : '') }, horni, bocni, obsah, spodni));
+  naplanujNahoru();
   if (animSkore && !bezPohybu()) {
     const sk = document.querySelector('.skore'); if (sk) { sk.classList.add('nabeh'); setTimeout(() => sk.classList.remove('nabeh'), 750); nabehniCislo(sk.querySelector('b'), +sk.querySelector('b').textContent, 700); }
     document.querySelectorAll('.prehled-dlazdice b').forEach((b) => nabehniCislo(b, +b.textContent, 600));
