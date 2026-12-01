@@ -590,3 +590,5 @@ button.zkopirovano[style*="--t"]::after { content: ''; position: absolute; inset
   .horni-pocet { color: var(--text-2); padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; }
   .hlavicka { top: 36px; }
 }
+/* mobil: bez tlačítka Nahoru (přání uživatele 1. 12.) */
+@media (max-width: 899px) { .nav-nahoru { display: none; } }
