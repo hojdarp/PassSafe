@@ -104,5 +104,26 @@
     return dec.decode(pt);
   }
 
-  window.PS_Bio = { podporovano, zapni, zapnuto, vypni, odemkni, rezim };
+  // Mobilní aplikace (Android): otisk přes Android Keystore – klíč jde použít jen po ověření otiskem.
+  const N = window.PS_Nativ;
+  if (N) {
+    window.PS_Bio = {
+      podporovano: async () => { try { return (await N.otiskDostupny()).dostupny; } catch (e) { return false; } },
+      async zapni(heslo) {
+        const r = await N.otiskUloz({ heslo });
+        await U.nastavHodnotu('bio', { rezim: 'nativni', iv: r.iv, ct: r.ct, cas: Date.now() });
+      },
+      zapnuto, rezim,
+      async vypni() { await N.otiskSmaz().catch(() => {}); await U.nastavHodnotu('bio', null); },
+      async odemkni() {
+        const z = await U.hodnota('bio');
+        if (!z) throw new Error('NENI_ZAPNUTO');
+        try { return (await N.otiskNacti({ iv: z.iv, ct: z.ct })).heslo; }
+        catch (e) {
+          if (e.code === 'OTISK_ZNEPLATNEN') { await U.nastavHodnotu('bio', null); throw new Error('Otisky v telefonu se změnily. Odemkni heslem a otisk zapni znovu.'); }
+          throw new Error(e.code === 'ZRUSENO' ? 'Zrušeno' : (e.message || 'Otisk se nepodařilo ověřit'));
+        }
+      }
+    };
+  } else window.PS_Bio = { podporovano, zapni, zapnuto, vypni, odemkni, rezim };
 })();

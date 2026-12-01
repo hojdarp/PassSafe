@@ -18,7 +18,7 @@ async function start() {
   S.sync = await U.syncStav();
   if (S.sync.url || (S.sync.verze && !S.sync.zapnuto)) { S.sync = {}; await U.ulozSyncStav({}); } // staré údaje z verze 1.1
   pouzijMotiv();
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.PS_Nativ) {
     navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
   }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

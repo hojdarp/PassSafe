@@ -14,13 +14,13 @@ jobs:
         with: { distribution: temurin, java-version: '21' }
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
-      - uses: android-actions/setup-android@v3
       - name: Sestavit APK
         env:
           PS_VERSION_CODE: ${{ github.run_number }}
         run: |
           set -o pipefail
-          { npm ci && npm run android && cd android && chmod +x gradlew && ./gradlew --no-daemon --stacktrace assembleDebug; } 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          echo "ANDROID_HOME=$ANDROID_HOME" | tee "$GITHUB_WORKSPACE/build.log"
+          { npm ci && npm run android && cd android && chmod +x gradlew && ./gradlew --no-daemon --stacktrace assembleDebug; } 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
       - name: Zveřejnit APK jako vydání
         env:
           GH_TOKEN: ${{ github.token }}

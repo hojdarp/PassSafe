@@ -36,6 +36,7 @@
   // o.vybratUcet = nabídnout výběr účtu, o.hint = e-mail účtu, který se má použít
   function prihlas(o) {
     o = o || {};
+    if (window.PS_Nativ) return prihlasNativne(o);
     const state = nahodne();
     const okno = window.open('about:blank', 'passsafe-google', 'width=500,height=650');
     if (!okno) return Promise.reject(new Error('OKNO_ZABLOKOVANO'));
@@ -78,6 +79,18 @@
         const limit = setTimeout(() => konec(rej, new Error('VYPRSELO')), 5 * 60000);
       });
     });
+  }
+
+  // Mobilní aplikace: token přes Google účet v telefonu (Google nepovoluje přihlášení ve vložené stránce).
+  async function prihlasNativne(o) {
+    try {
+      const r = await window.PS_Nativ.googleToken({ ucet: o.vybratUcet ? '' : (o.hint || '') });
+      token = { access: r.token, exp: Date.now() + 55 * 60000 };
+      await U.nastavHodnotu('gtoken', token);
+      return true;
+    } catch (e) {
+      throw new Error(e.code === 'ZAMITNUTO' ? 'ZAMITNUTO' : e.code === 'CHYBI_OPRAVNENI' ? 'CHYBI_OPRAVNENI' : (e.message || 'GOOGLE_CHYBA'));
+    }
   }
 
   async function api(url, opt) {
