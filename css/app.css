@@ -604,7 +604,7 @@ button.zkopirovano[style*="--t"]::after { content: ''; position: absolute; inset
 /* editor kategorie: ikony v jednom řádku, další po rozkliknutí; kompaktní pole (2.6.5) */
 .ikony-mrizka:not(.vse) { max-height: 44px; overflow: hidden; }
 .ikony-mrizka .ikona-volba.aktivni { order: -1; }
-.ikony-dalsi { margin-top: 2px; font-size: 14px; }
+.ikony-dalsi { margin-top: 4px; }
 @media (max-width: 599px) {
   .pole-def { grid-template-columns: minmax(0, 1fr) auto; font-size: 14px; }
   .pole-def > * { min-width: 0; }

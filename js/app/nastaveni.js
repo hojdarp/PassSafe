@@ -275,7 +275,7 @@ function editorKategorie(puv) {
   h('h2', null, puv ? 'Upravit kategorii' : 'Nová kategorie'),
   h('div', { class: 'f-pole' }, h('label', { for: 'k-nazev' }, 'Název'), nazev),
   h('div', { class: 'f-pole' }, h('div', { class: 'f-label' }, 'Ikona'), ikony,
-    h('button', { type: 'button', class: 'odkaz ikony-dalsi', onclick: (e) => { const v = ikony.classList.toggle('vse'); e.currentTarget.textContent = v ? 'Méně ikon' : 'Další ikony…'; } }, 'Další ikony…')),
+    h('button', { type: 'button', class: 'btn male ikony-dalsi', onclick: (e) => { const v = ikony.classList.toggle('vse'); e.currentTarget.replaceChildren(ik(v ? 'up' : 'down', 16), v ? 'Méně ikon' : 'Další ikony'); } }, ik('down', 16), 'Další ikony')),
   h('div', { class: 'zaklad-pole' }, 'Základní pole (vždy): Název, Uživatelské jméno, E-mail, Heslo, Poznámka'),
   h('div', { class: 'f-pole' }, h('div', { class: 'f-label' }, 'Pole navíc'), poleBox,
     h('button', { type: 'button', class: 'btn male', onclick: () => { pridej({ kind: 'text' }); kresliPole(); radky[radky.length - 1].el.querySelector('input').focus(); } }, ik('plus', 16), 'Přidat pole')),
