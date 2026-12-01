@@ -43,3 +43,13 @@
   window.Lpocet = Lpocet;
   window.PS_Jazyk = { jazyk, volba, DOSTUPNE, nastav, locale: jazyk === 'cs' ? 'cs-CZ' : jazyk === 'en' ? 'en-GB' : jazyk };
 })();
+
+// Když se aplikace kvůli chybě vůbec nespustí, ukáže chybu místo bílé stránky.
+window.addEventListener('error', (e) => {
+  const app = document.getElementById('app');
+  if (!app || app.childElementCount) return;
+  const p = document.createElement('p');
+  p.style.cssText = 'margin:24px;font:15px/1.5 system-ui,sans-serif;color:#e5484d';
+  p.textContent = 'PassSAFE se nespustil: ' + (e.message || 'neznámá chyba') + (e.filename ? ' (' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ')' : '');
+  app.append(p);
+});
