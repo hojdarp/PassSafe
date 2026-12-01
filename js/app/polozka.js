@@ -129,6 +129,8 @@ function detailPolozky(id) {
       historieHeselEl(p)),
     h('footer', { class: 'detail-pata' },
       h('div', { class: 'drobne' }, L('Vytvořeno {0} · Změněno {1}', datum(p.created), datum(p.modified, true)) + (p.historyCount ? L(' · starší verze: {0}', p.historyCount) : '')),
+      p.type === 'wifi' && p.f.SSID ? h('div', { class: 'akce' }, h('button', { class: 'btn', onclick: () => wifiQR(p) }, ik('wifi', 18), L('QR kód'))) : null,
+      // páry: Smazat + Upravit, Přesunout + Duplikovat
       h('div', { class: 'akce' },
         h('button', {
           class: 'btn nebezpeci', onclick: async () => {
@@ -136,10 +138,9 @@ function detailPolozky(id) {
             S.trezor.smaz(p.id); S.vybrana = null; vykresli(); await uloz(); toast(L('Přesunuto do koše'));
           }
         }, ik('trash', 18), L('Smazat')),
+        h('button', { class: 'btn primarni', onclick: () => editor(p) }, ik('edit', 18), L('Upravit')),
         h('button', { class: 'btn', onclick: () => presunDialog(p) }, ik('move', 18), L('Přesunout')),
-        h('button', { class: 'btn', onclick: () => editor(Object.assign(kopie(p), { id: null, title: p.title + L(' (kopie)'), fav: false })) }, ik('copy', 18), L('Duplikovat')),
-        p.type === 'wifi' && p.f.SSID ? h('button', { class: 'btn', onclick: () => wifiQR(p) }, ik('wifi', 18), L('QR kód')) : null,
-        h('button', { class: 'btn primarni', onclick: () => editor(p) }, ik('edit', 18), L('Upravit')))));
+        h('button', { class: 'btn', onclick: () => editor(Object.assign(kopie(p), { id: null, title: p.title + L(' (kopie)'), fav: false })) }, ik('copy', 18), L('Duplikovat')))));
 }
 
 // ---------------- editor položky

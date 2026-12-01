@@ -8,6 +8,8 @@ Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo ve
 - Synchronizovat teď funguje napoprvé: když už synchronizace běží, počká na ni a proběhne znovu.
 - O trezoru: nová část „Kompatibilní s KeePass“ (KeePassXC, KeePassDX, Strongbox, šifrování).
 - Smazání trezoru: kromě hlavního hesla je potřeba napsat SMAZAT, s varováním, když trezor není na Google Disku.
+- Tlačítka všude souměrně přes celou šířku (1 celé, 2 napůl, 3 = 2 + 1, 4 = 2×2), na mobilu i PC. V detailu položky páry Smazat + Upravit a Přesunout + Duplikovat.
+- Oblíbené se synchronizují mezi zařízeními (ověřeno testem oběma směry).
 
 ## 2.7.0 (1. 12. 2026)
 - Dolní menu na mobilu: Přehled, Trezor, Oblíbené, Nastavení.

@@ -695,3 +695,11 @@ details[open] > summary::before { transform: rotate(90deg); }
 .gen-hist-seznam small { color: var(--text-2); font-size: 12px; }
 .info-seznam{margin:8px 0 0;padding-left:18px;display:grid;gap:6px}
 .karta.nebezpecna h2{color:var(--danger)}
+/* skupiny tlačítek souměrně přes celou šířku – 1 = celá šířka, 2 = půl na půl, 3 = 2 napůl + 1 celá, 4 = 2×2 */
+@media all {
+  .akce:not(.svisle) { display: grid; grid-template-columns: 1fr 1fr; justify-content: stretch; }
+  .akce:not(.svisle) > * { width: 100%; min-width: 0; justify-content: center; }
+  .akce:not(.svisle) > button:last-of-type:nth-of-type(odd),
+  .akce:not(.svisle) > a:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; }
+  .akce:not(.svisle) > [hidden] { display: none; }
+}

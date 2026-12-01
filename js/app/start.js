@@ -32,4 +32,4 @@ start().catch((e) => {
   app.replaceChildren(h('main', { class: 'uvod' }, h('div', { class: 'uvod-karta' }, h('h1', null, 'PassSAFE'), h('p', { class: 'chyba-txt' }, L('Aplikaci se nepodařilo spustit: ') + e.message))));
 });
 
-window.PS_App = { S, zamkni };
+window.PS_App = { S, zamkni, uloz };

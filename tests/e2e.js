@@ -300,6 +300,19 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   ok((await m.textContent('.detail')).includes('router-pw-NOVE'), 'mobil vidí změnu z PC');
   await m.click('button[aria-label="Zpět na seznam"]');
 
+  // oblíbené se synchronizují oběma směry
+  const favP = (pg, t) => pg.evaluate((t) => window.PS_App.S.trezor.polozky(false).find((x) => x.title.includes(t)).fav, t);
+  const prepniFav = (pg, t) => pg.evaluate(async (t) => { const A = window.PS_App; const x = A.S.trezor.polozky(false).find((y) => y.title.includes(t)); x.fav = !x.fav; A.S.trezor.ulozPolozku(x); await A.uloz(); }, t);
+  const pred = await favP(p, 'Router');
+  await prepniFav(p, 'Router');
+  await resetSync(p); await p.click('.bocni-pata .sync-btn'); await cekejSync(p);
+  await resetSync(m); await m.click('.hlavicka .sync-btn'); await cekejSync(m);
+  ok(await favP(m, 'Router') === !pred, 'oblíbená z PC je oblíbená i v mobilu');
+  await prepniFav(m, 'Router');
+  await resetSync(m); await m.click('.hlavicka .sync-btn'); await cekejSync(m);
+  await resetSync(p); await p.click('.bocni-pata .sync-btn'); await cekejSync(p);
+  ok(await favP(p, 'Router') === pred, 'odebrání z oblíbených v mobilu se projeví na PC');
+
   // vypršelé přihlášení
   await fetch(URL0 + 'test/expire');
   await p.click('.polozka-hlavni:has-text("Alza")'); await p.click('.hvezda');
