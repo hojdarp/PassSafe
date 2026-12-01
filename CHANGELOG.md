@@ -2,6 +2,13 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.1 (1. 12. 2026)
+- Synchronizace proběhne sama hned po odemčení. Když na webu vypršelo přihlášení Google (po hodině), otevře se přihlášení rovnou při odemčení.
+- Opravena zaseknutá synchronizace po zamčení a odemčení („Synchronizace už probíhá…“, nic se nedělo).
+- Synchronizovat teď funguje napoprvé: když už synchronizace běží, počká na ni a proběhne znovu.
+- O trezoru: nová část „Kompatibilní s KeePass“ (KeePassXC, KeePassDX, Strongbox, šifrování).
+- Smazání trezoru: kromě hlavního hesla je potřeba napsat SMAZAT, s varováním, když trezor není na Google Disku.
+
 ## 2.7.0 (1. 12. 2026)
 - Dolní menu na mobilu: Přehled, Trezor, Oblíbené, Nastavení.
 - Zamknout je jen v horním řádku (na mobilu), na PC v levém panelu.

@@ -47,7 +47,7 @@ async function zamkni(zprava) {
   clearTimeout(syncTimer);
   clearTimeout(zamekTimer);
   vymazRelaci();
-  S.uniky = null; S.vyber = null; S.genHistorie = null;
+  S.uniky = null; S.vyber = null; S.genHistorie = null; S.syncStav = null;
   S.trezor = null;
   S.vybrana = null;
   S.filtr = { typ: 'vse', stitek: null, fav: false, q: '', problem: null };
@@ -146,7 +146,7 @@ function sClientId(pokracuj) {
 }
 
 // ------------------------------------------------------------ synchronizace s Google Diskem
-let syncTimer = null, syncBezi = null, syncZacatek = 0;
+let syncTimer = null, syncBezi = null, syncZacatek = 0, syncTrezor = null;
 const syncZapnuto = () => !!(S.sync && S.sync.zapnuto);
 
 async function ulozSync(zmena) {
@@ -233,8 +233,10 @@ async function sloucVzdalene(trezor, bytes, tiche, prvni) {
 
 function synchronizuj(o) {
   o = o || {};
-  if (syncBezi) return syncBezi;
+  // běžící synchronizace patří k tomuto trezoru – nespouštět druhou; synchronizace ze zamčené relace se nepočítá
+  if (syncBezi && syncTrezor === S.trezor) return syncBezi;
   syncZacatek = Date.now();
+  syncTrezor = S.trezor;
   const tento = (async () => {
     const b = backend();
     if (!b || !S.trezor) return;
@@ -260,14 +262,14 @@ function synchronizuj(o) {
           if (!d) continue;
           const vysledek = await sloucVzdalene(trezor, d.bytes, o.tiche, !S.sync.verze);
           if (vysledek === 'nahrazeno') {
-            trezor = S.trezor;
+            trezor = S.trezor; syncTrezor = trezor;
             trezor.nactiKategorie();
             await uloz(true);
             await ulozSync({ verze: d.verze, spinavy: false, cas: Date.now() });
             vykresli();
             break;
           }
-          if (S.trezor !== trezor) return;
+          if (S.trezor !== trezor) throw new Error('JINA_RELACE');
           if (vysledek === 'slouceno') {
             trezor.nactiKategorie();
             await uloz(true);
@@ -293,9 +295,11 @@ function synchronizuj(o) {
         try { await Disk.zalohuj(await trezor.uloz(), 8); await ulozSync({ zalohaDisk: Date.now() }); } catch (e) { console.warn(L('záloha na Disk'), e); }
       }
       await U.oznacZalohu();
+      if (S.trezor !== trezor) return;
       stavSync('ok', L('Synchronizováno ') + cas());
       if (o.rucne) toast(L('Synchronizováno s Google Diskem'));
     } catch (e) {
+      if (S.trezor !== trezor) return; // trezor se mezitím zamkl – stav patří nové relaci
       console.warn('sync', e);
       if (e.message === 'PRIHLASENI') {
         stavSync('prihlasit', L('Klepni pro připojení Google Disku'));
@@ -320,12 +324,7 @@ function synchronizuj(o) {
 // Ruční synchronizace: vždy ukáže, co se stalo (přihlášení, průběh, výsledek nebo chyba).
 function klikSync(e) {
   const tl = e && e.currentTarget && e.currentTarget.tagName === 'BUTTON' ? e.currentTarget : null;
-  if (syncBezi) {
-    if (document.querySelector('dialog[open]')) { toast(L('Nejdřív dokonči otevřené okno')); return; }
-    // pojistka: synchronizace, která visí přes minutu, se zahodí a spustí znovu
-    if (Date.now() - syncZacatek < 60000) { toast(L('Synchronizace už probíhá…')); return; }
-    syncBezi = null;
-  }
+  if (syncBezi && syncTrezor === S.trezor && document.querySelector('dialog[open]')) { toast(L('Nejdřív dokonči otevřené okno')); return; }
   const potrebaPrihlasit = (S.syncStav && S.syncStav.st === 'prihlasit') || !Disk.tokenTed();
   const hotovo = () => { if (tl) { tl.disabled = false; tl.classList.remove('bezi'); } };
   if (tl) { tl.disabled = true; tl.classList.add('bezi'); }
@@ -336,7 +335,15 @@ function klikSync(e) {
     if ((S.syncStav && S.syncStav.st === 'prihlasit') || (!window.PS_Nativ && !Disk.tokenTed())) cesta = prihlasGoogle({ hint: S.sync.ucet });
     else cesta = Disk.maToken().then((ma) => ma ? null : prihlasGoogle({ hint: S.sync.ucet }));
   } else cesta = Promise.resolve();
-  cesta.then(() => synchronizuj({ rucne: true }))
+  cesta.then(async () => {
+    // když už synchronizace běží (třeba sama po odemčení), počká se na ni (nejdéle 20 s) a pak proběhne ruční
+    if (syncBezi) {
+      stavSync('bezi', L('Synchronizuji s Google Diskem…'));
+      await Promise.race([syncBezi.catch(() => {}), new Promise((r) => setTimeout(r, 20000))]);
+      syncBezi = null;
+    }
+    return synchronizuj({ rucne: true });
+  })
     .catch((x) => toast(textChybyGoogle(x), 'chyba'))
     .finally(hotovo);
 }

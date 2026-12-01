@@ -12,7 +12,17 @@ function spustTrezor() {
   }).catch(() => {});
   if (syncZapnuto() && !S.syncStav) S.syncStav = { st: 'nic', text: L('Google Disk') };
   vykresli();
-  if (syncZapnuto()) synchronizuj();
+  if (syncZapnuto()) synchronizujPoOdemceni();
+}
+
+// Po odemčení se hned synchronizuje. Když na webu vypršelo přihlášení Google (platí hodinu) a odemčení
+// bylo před chvílí kliknutím, otevře se přihlášení rovnou (Google ho u známého účtu sám potvrdí).
+async function synchronizujPoOdemceni() {
+  const aktivni = !!(navigator.userActivation && navigator.userActivation.isActive);
+  if (!window.PS_Nativ && aktivni && maClientId() && !(await Disk.maToken())) {
+    try { await prihlasGoogle({ hint: S.sync.ucet }); } catch (e) { /* zůstane „Klepni pro připojení“ */ }
+  }
+  if (S.trezor) synchronizuj().catch(() => {});
 }
 
 const NAV = [

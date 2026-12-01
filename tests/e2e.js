@@ -321,6 +321,22 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   await p.fill('#hlavni-heslo', HESLO); await p.click('button:has-text("Odemknout")'); await p.waitForSelector('.rozlozeni');
   await p.click('.nav-pol:has-text("Vše")');
   ok(await p.locator('#seznam .polozka').count() === 5, 'po reloadu 5 položek');
+  s = await cekejSync(p);
+  ok(s.st === 'ok', 'po odemčení se synchronizuje samo: ' + s.text);
+  // vypršelé přihlášení + odemčení kliknutím → přihlášení se otevře samo a synchronizace proběhne
+  await fetch(URL0 + 'test/expire');
+  await p.evaluate(() => window.PS_Disk.odhlas());
+  await p.click('.bocni-pata button:has-text("Zamknout")');
+  await p.fill('#hlavni-heslo', HESLO);
+  const pop4 = p.waitForEvent('popup', { timeout: 8000 }).catch(() => null);
+  await p.click('button:has-text("Odemknout")'); await p.waitForSelector('.rozlozeni');
+  ok(!!(await pop4), 'po odemčení s prošlým přihlášením se otevře přihlášení Google');
+  await p.waitForTimeout(500); s = await cekejSync(p);
+  ok(s.st === 'ok', 'po odemčení s prošlým přihlášením synchronizováno: ' + s.text);
+  // ruční synchronizace během běžící funguje napoprvé
+  await p.evaluate(() => { window.synchronizuj && window.synchronizuj(); });
+  await p.click('.bocni-pata .sync-btn'); await p.waitForTimeout(300); s = await cekejSync(p);
+  ok(s.st === 'ok', 'Synchronizovat během běžící synchronizace: ' + s.text);
 
   // otisk prstu přes virtuální autentizátor
   const cdp = await M.newCDPSession(m);

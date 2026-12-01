@@ -481,15 +481,18 @@ function sekceNastaveni() {
     trezor: () => [h('section', { class: 'karta' }, h('h2', null, L('Tento trezor')),
       h('p', { class: 'drobne' }, L('Formát KDBX {0}', S.trezor.db.header.versionMajor + '.' + S.trezor.db.header.versionMinor) + ` · ${pocetText(S.trezor.polozky(false).length)} · PassSAFE ${VERZE} · `,
         h('a', { href: 'soukromi.html', target: '_blank', rel: 'noopener' }, L('Zásady ochrany soukromí'))),
-      h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: ukazZmeny }, ik('history', 18), L('Co je nového (seznam změn)'))),
+      h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: ukazZmeny }, ik('history', 18), L('Co je nového (seznam změn)')))),
+    h('section', { class: 'karta' }, h('h2', null, L('Kompatibilní s KeePass')),
+      h('p', { class: 'drobne' }, L('Trezor se ukládá ve standardním formátu KDBX 4, stejném jako KeePass. Nejsi tak vázaný na tuto aplikaci: soubor otevřeš stejným hlavním heslem i v KeePassXC (Windows, Mac, Linux), KeePassDX (Android) nebo Strongboxu (iPhone).')),
+      h('ul', { class: 'drobne info-seznam' },
+        h('li', null, L('Šifrování AES-256, klíč z hlavního hesla přes Argon2id (64 MiB, 3 průchody).')),
+        h('li', null, L('Hlavní heslo nikam neodchází a nikdo ho neumí obnovit, ani autor aplikace.')),
+        h('li', null, syncZapnuto() ? L('Zašifrovaný soubor je v tomto zařízení a na tvém Google Disku ve složce PassSAFE.') : L('Zašifrovaný soubor je jen v tomto zařízení. Zálohu stáhneš v Nastavení → Synchronizace a zálohy.')),
+        h('li', null, L('Soubor z KeePassu (.kdbx) jde v PassSAFE otevřít přes Otevřít soubor .kdbx v zálohách.')))),
+    h('section', { class: 'karta nebezpecna' }, h('h2', null, L('Smazání z tohoto zařízení')),
+      h('p', { class: 'drobne' }, L('Smaže trezor, historii, propojení s Google Diskem a otisk jen z tohoto zařízení.')),
       h('div', { class: 'akce vlevo' },
-        h('button', { class: 'btn nebezpeci', onclick: async () => {
-          const heslo = await zeptejHeslo(L('Smazat trezor z tohoto zařízení'), L('Smaže trezor, historii, propojení s Google Diskem a otisk z tohoto zařízení. Trezor na Google Disku a zálohy zůstanou. Pro potvrzení zadej hlavní heslo.'));
-          if (heslo == null) return;
-          if (!(await overHeslo(heslo))) { toast(L('Špatné heslo'), 'chyba'); return; }
-          await S.ukladani;
-          await U.smazVse(); S.trezor = null; S.sync = {}; S.syncStav = null; obrazovkaUvod(); toast(L('Trezor smazán z tohoto zařízení'));
-        } }, L('Smazat trezor z tohoto zařízení'))))]
+        h('button', { class: 'btn nebezpeci', onclick: smazTrezor }, ik('trash', 18), L('Smazat trezor z tohoto zařízení'))))]
   };
 
   const zamek = n.zamekMin ? L('zámek po {0} min', n.zamekMin) : L('bez automatického zámku');
@@ -534,4 +537,31 @@ async function ukazZmeny() {
   }
   const d = dialog(h('div', { class: 'dlg-telo' }, h('h2', null, L('Seznam změn')), obsah,
     h('div', { class: 'akce' }, h('button', { class: 'btn primarni', onclick: () => d.close() }, L('Zavřít')))));
+}
+
+// Smazání trezoru ze zařízení: hlavní heslo + opsání slova SMAZAT (pojistka proti omylu)
+async function smazTrezor() {
+  const kopie = syncZapnuto() && S.sync.cas;
+  const heslo = await zeptejHeslo(L('Smazat trezor z tohoto zařízení'), L('Pro potvrzení zadej hlavní heslo.'));
+  if (heslo == null) return;
+  if (!(await overHeslo(heslo))) { toast(L('Špatné heslo'), 'chyba'); return; }
+  const slovo = L('SMAZAT');
+  const inp = h('input', { class: 'inp', autocomplete: 'off', spellcheck: 'false', placeholder: slovo });
+  const tl = h('button', { class: 'btn nebezpeci', type: 'submit', disabled: true }, ik('trash', 18), L('Smazat'));
+  inp.addEventListener('input', () => { tl.disabled = inp.value.trim().toUpperCase() !== slovo; });
+  const ok = await new Promise((res) => {
+    let hotovo = false;
+    const d = dialog(h('form', { class: 'dlg-telo', onsubmit: (e) => { e.preventDefault(); if (tl.disabled) return; hotovo = true; d.close(); res(true); } },
+      h('h2', null, L('Opravdu smazat?')),
+      h('p', null, kopie
+        ? L('Trezor zůstane na Google Disku, odkud ho po smazání znovu otevřeš.')
+        : L('Pozor: trezor není na Google Disku. Pokud nemáš stažený soubor .kdbx, hesla se ztratí natrvalo.')),
+      h('p', { class: 'drobne' }, L('Pro potvrzení napiš {0}:', slovo)), inp,
+      h('div', { class: 'akce' }, h('button', { class: 'btn', type: 'button', onclick: () => d.close() }, L('Zrušit')), tl)));
+    d.addEventListener('close', () => { if (!hotovo) res(false); });
+    setTimeout(() => inp.focus(), 50);
+  });
+  if (!ok) return;
+  await S.ukladani;
+  await U.smazVse(); S.trezor = null; S.sync = {}; S.syncStav = null; obrazovkaUvod(); toast(L('Trezor smazán z tohoto zařízení'));
 }

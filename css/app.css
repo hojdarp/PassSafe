@@ -693,3 +693,5 @@ details[open] > summary::before { transform: rotate(90deg); }
 .gen-hist-seznam li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); }
 .gen-hist-seznam .mono { overflow-wrap: anywhere; font-size: 14px; }
 .gen-hist-seznam small { color: var(--text-2); font-size: 12px; }
+.info-seznam{margin:8px 0 0;padding-left:18px;display:grid;gap:6px}
+.karta.nebezpecna h2{color:var(--danger)}
