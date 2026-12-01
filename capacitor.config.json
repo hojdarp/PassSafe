@@ -2,5 +2,15 @@
   "appId": "cz.hojdar.passsafe",
   "appName": "PassSAFE",
   "webDir": "www",
-  "android": { "allowMixedContent": false, "captureInput": true, "webContentsDebuggingEnabled": false }
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  },
+  "backgroundColor": "#141417"
 }
