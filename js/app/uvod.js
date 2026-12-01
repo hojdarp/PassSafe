@@ -102,7 +102,7 @@ function obrazovkaVytvor(o) {
   h2,
   h('label', { class: 'check' }, rozumim, ' Rozumím, že zapomenuté hlavní heslo nejde obnovit a data by byla ztracená.'),
   chyba, btn,
-  h('button', { type: 'button', class: 'btn text', onclick: obrazovkaUvod }, 'Zpět'));
+  h('button', { type: 'button', class: 'btn nav-zpet uvod-zpet', onclick: obrazovkaUvod }, ik('back', 18), h('span', null, 'Zpět')));
   obal(h('p', { class: 'podnadpis' }, o.disk != null
     ? 'Nový trezor se uloží na tvůj Google Disk do složky PassSAFE. Nastav hlavní heslo.'
     : 'Nastav hlavní heslo. Je to jediné heslo, které si budeš pamatovat.'), form);

@@ -190,6 +190,7 @@ function kartaKategorie() {
         h('span', { class: 'avatar' }, ik(k.ikona)),
         h('span', { class: 'kat-text' }, h('b', null, k.nazev),
           h('span', { class: 'drobne' }, pocetText(n) + (k.pole.length ? ' · +' + k.pole.length + ' ' + (k.pole.length === 1 ? 'pole' : k.pole.length < 5 ? 'pole' : 'polí') : ''))),
+        h('div', { class: 'kat-akce' },
         h('button', { class: 'btn ikonove', 'aria-label': 'Posunout nahoru', title: 'Nahoru', disabled: i === 0, onclick: () => posun(i, -1) }, ik('up')),
         h('button', { class: 'btn ikonove', 'aria-label': 'Posunout dolů', title: 'Dolů', disabled: i === seznam.length - 1, onclick: () => posun(i, 1) }, ik('down')),
         h('button', { class: 'btn ikonove', 'aria-label': 'Upravit ' + k.nazev, title: 'Upravit', onclick: () => editorKategorie(k) }, ik('edit')),
@@ -202,7 +203,7 @@ function kartaKategorie() {
             if (S.filtr.typ === k.id) S.filtr.typ = 'vse';
             vykresli(); await uloz(); toast('Kategorie smazána');
           }
-        }, ik('trash')));
+        }, ik('trash'))));
     })),
     h('div', { class: 'akce vlevo' },
       h('button', { class: 'btn', onclick: () => editorKategorie(null) }, ik('plus', 18), 'Nová kategorie')));

@@ -10,7 +10,7 @@ const G = window.PS_Generator;
 const Disk = window.PS_Disk;
 const Bio = window.PS_Bio;
 const CFG = window.PS_CONFIG || (window.PS_CONFIG = {});
-const VERZE = '2.6.5';
+const VERZE = '2.6.6';
 
 const TEMATA = {
   d: [['grafit', 'Grafit', '#0e0e10', '#18181b', '#e4e4e7'], ['pulnoc', 'Půlnoc', '#0a1020', '#111a2e', '#60a5fa'], ['les', 'Les', '#0b130f', '#122019', '#4ade80'], ['lilek', 'Lilek', '#120e1a', '#1b1527', '#c4a5fb'], ['jantar', 'Jantar', '#14110d', '#1e1a14', '#fbbf24']],
