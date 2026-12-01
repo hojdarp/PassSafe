@@ -307,11 +307,11 @@ function sekcePrehled(polozky) {
     h('section', { class: 'karta' }, h('h2', null, L('Upozornění')),
       upozorneni.length ? h('ul', { class: 'prehled-upozorneni' }, upozorneni) : h('p', { class: 'drobne' }, L('Vše v pořádku, nic nevyžaduje pozornost.'))),
 
-    h('section', { class: 'karta' }, h('h2', null, L('Oblíbené')),
+    h('section', { class: 'karta prehled-fav' }, h('h2', null, L('Oblíbené')),
       obl.length ? h('div', { class: 'prehled-seznam' }, obl.map((p) => radekPolozky(p, podtitul(p) || L(Kat.def(p.type).nazev))))
         : h('p', { class: 'drobne' }, L('Hvězdičkou v detailu položky si přidáš oblíbené sem.'))),
 
-    h('section', { class: 'karta' }, h('h2', null, L('Naposledy upravené')),
+    h('section', { class: 'karta prehled-nedavne' }, h('h2', null, L('Naposledy upravené')),
       posledni.length ? h('div', { class: 'prehled-seznam' }, posledni.map((p) => radekPolozky(p, datum(p.modified, true)))) : h('p', { class: 'drobne' }, L('Zatím nic.'))),
 
     h('section', { class: 'karta' }, h('h2', null, L('Kategorie')),

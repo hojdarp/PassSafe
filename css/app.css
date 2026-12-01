@@ -707,3 +707,6 @@ details[open] > summary::before { transform: rotate(90deg); }
 .logo-text { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
 .logo-verze { color: var(--text-2); font-size: 11px; font-weight: 500; letter-spacing: .02em; }
 .logo-tl:hover .logo-verze { color: var(--text-2); }
+/* PC: Oblíbené a Naposledy upravené úplně nahoře na Přehledu (vedle sebe) */
+@media (min-width: 900px) { .prehled > .prehled-fav, .prehled > .prehled-nedavne { order: -1; } }
+.prehled-hlava > .akce { width: 100%; }
