@@ -84,12 +84,15 @@
   // Mobilní aplikace: token přes Google účet v telefonu (Google nepovoluje přihlášení ve vložené stránce).
   async function prihlasNativne(o) {
     try {
-      const r = await window.PS_Nativ.googleToken({ ucet: o.vybratUcet ? '' : (o.hint || '') });
+      const r = await Promise.race([
+        window.PS_Nativ.googleToken({ ucet: o.vybratUcet ? '' : (o.hint || '') }),
+        new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('VYPRSELO'), { code: 'VYPRSELO' })), 120000))
+      ]);
       token = { access: r.token, exp: Date.now() + 55 * 60000 };
       await U.nastavHodnotu('gtoken', token);
       return true;
     } catch (e) {
-      throw new Error(e.code === 'ZAMITNUTO' ? 'ZAMITNUTO' : e.code === 'CHYBI_OPRAVNENI' ? 'CHYBI_OPRAVNENI' : (e.message || 'GOOGLE_CHYBA'));
+      throw new Error(['ZAMITNUTO', 'CHYBI_OPRAVNENI', 'VYPRSELO'].includes(e.code) ? e.code : 'Google přihlášení selhalo: ' + (e.message || e.code || 'neznámá chyba'));
     }
   }
 
@@ -231,5 +234,7 @@
     };
   }
 
-  window.PS_Disk = { zalohuj, prihlas, odhlas, maToken, najdiSoubor, stahniId, meta, ucet, backend, clientId, redirectUri, SOUBOR, SLOZKA };
+  // synchronní kontrola tokenu v paměti (kvůli otevření přihlašovacího okna přímo z kliknutí)
+  const tokenTed = () => !!(token && token.exp > Date.now() + 60000);
+  window.PS_Disk = { zalohuj, prihlas, odhlas, maToken, tokenTed, najdiSoubor, stahniId, meta, ucet, backend, clientId, redirectUri, SOUBOR, SLOZKA };
 })();

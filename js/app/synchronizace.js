@@ -230,7 +230,11 @@ function synchronizuj(o) {
   syncBezi = (async () => {
     const b = backend();
     if (!b || !S.trezor) return;
-    if (!(await Disk.maToken())) { stavSync('prihlasit', 'Klepni pro připojení Google Disku'); return; }
+    if (!(await Disk.maToken())) {
+      stavSync('prihlasit', 'Klepni pro připojení Google Disku');
+      if (o.rucne) toast('Nejdřív je potřeba se přihlásit ke Googlu', 'chyba');
+      return;
+    }
     let trezor = S.trezor;
     stavSync('bezi', 'Synchronizuji s Google Diskem…');
     try {
@@ -304,15 +308,23 @@ function synchronizuj(o) {
 }
 
 // tlačítko stavu synchronizace; když vypršelo přihlášení, klepnutí otevře přihlášení Google
-function klikSync() {
-  if (S.syncStav && S.syncStav.st === 'prihlasit') {
-    if (!maClientId()) return sClientId(klikSync);
-    prihlasGoogle({ hint: S.sync.ucet })
-      .then(() => synchronizuj({ rucne: true }))
-      .catch((e) => toast(textChybyGoogle(e), 'chyba'));
-    return;
-  }
-  synchronizuj({ rucne: true });
+// Ruční synchronizace: vždy ukáže, co se stalo (přihlášení, průběh, výsledek nebo chyba).
+function klikSync(e) {
+  const tl = e && e.currentTarget && e.currentTarget.tagName === 'BUTTON' ? e.currentTarget : null;
+  if (syncBezi) { toast('Synchronizace už probíhá…'); return; }
+  const potrebaPrihlasit = (S.syncStav && S.syncStav.st === 'prihlasit') || !Disk.tokenTed();
+  const hotovo = () => { if (tl) { tl.disabled = false; tl.classList.remove('bezi'); } };
+  if (tl) { tl.disabled = true; tl.classList.add('bezi'); }
+  let cesta;
+  if (potrebaPrihlasit) {
+    if (!maClientId()) { hotovo(); return sClientId(klikSync); }
+    // stav „přihlásit“ = Google token odmítl; na webu musí přihlašovací okno vzniknout přímo z kliknutí
+    if ((S.syncStav && S.syncStav.st === 'prihlasit') || (!window.PS_Nativ && !Disk.tokenTed())) cesta = prihlasGoogle({ hint: S.sync.ucet });
+    else cesta = Disk.maToken().then((ma) => ma ? null : prihlasGoogle({ hint: S.sync.ucet }));
+  } else cesta = Promise.resolve();
+  cesta.then(() => synchronizuj({ rucne: true }))
+    .catch((x) => toast(textChybyGoogle(x), 'chyba'))
+    .finally(hotovo);
 }
 
 function syncTlacitko(cls) {

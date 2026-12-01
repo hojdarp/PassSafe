@@ -592,3 +592,7 @@ button.zkopirovano[style*="--t"]::after { content: ''; position: absolute; inset
 }
 /* mobil: bez tlačítka Nahoru (přání uživatele 1. 12.) */
 @media (max-width: 899px) { .nav-nahoru { display: none; } }
+@keyframes otoc { to { transform: rotate(360deg); } }
+.btn.bezi .ik { animation: otoc 1s linear infinite; }
+.btn.bezi { opacity: .8; cursor: progress; }
+@media (prefers-reduced-motion: reduce) { .btn.bezi .ik { animation: none; } }
