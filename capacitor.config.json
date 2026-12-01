@@ -1,0 +1,6 @@
+{
+  "appId": "cz.hojdar.passsafe",
+  "appName": "PassSAFE",
+  "webDir": "www",
+  "android": { "allowMixedContent": false, "captureInput": true, "webContentsDebuggingEnabled": false }
+}
