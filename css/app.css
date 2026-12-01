@@ -717,3 +717,28 @@ details[open] > summary::before { transform: rotate(90deg); }
 .logo-stit[data-stav="ceka"] { color: #f08c1a; }
 .logo-stit[data-stav="chyba"] { color: #e5484d; }
 .bocni-logo .logo-stit .ik { color: inherit; }
+
+/* ---- tablet na výšku (700–899 px): Přehled ve dvou sloupcích, seznam a detail vedle sebe */
+@media (min-width: 700px) and (max-width: 899px) {
+  .prehled { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px 16px 90px; }
+  .dva-sloupce { display: grid; grid-template-columns: minmax(280px, 40%) 1fr; align-items: start; }
+  .sloupec-seznam, .s-detailem .sloupec-seznam { display: block; border-right: 1px solid var(--line); min-height: calc(100vh - 42px); }
+  .sloupec-detail, .s-detailem .sloupec-detail { display: block; position: sticky; top: 42px; max-height: calc(100vh - 42px - 64px); overflow-y: auto; }
+  .s-detailem .spodni { display: flex; }
+  .s-detailem { padding-bottom: 64px; }
+  .s-detailem .fab { display: none; }
+  .sloupec-detail .zpet { display: none; }
+  .nast-oblasti { grid-template-columns: 1fr 1fr; }
+}
+/* ---- tablet na šířku (dotykový, 900–1366 px): boční panel jen s ikonami, víc místa pro seznam a detail */
+@media (min-width: 900px) and (max-width: 1366px) and (pointer: coarse) {
+  .rozlozeni { grid-template-columns: 64px 1fr; }
+  .bocni { padding: 12px 6px; align-items: stretch; }
+  .bocni-logo { flex-direction: column; padding: 4px 0 12px; gap: 8px; }
+  .bocni-logo .logo-text, .bocni-nadpis, .nav-pol .pocet, #stav-ulozeni, .bocni-pata .sync-txt { display: none; }
+  .nav-pol, .nav-pol.male { font-size: 0; justify-content: center; padding: 10px 0; gap: 0; }
+  .nav-pol .ik { width: 20px; height: 20px; }
+  .bocni-pata { padding: 12px 0 0; align-items: center; }
+  .bocni-pata .btn, .bocni-pata .sync-btn { font-size: 0; gap: 0; padding: 8px; width: 44px; justify-content: center; }
+  .dva-sloupce { grid-template-columns: minmax(300px, 380px) 1fr; }
+}

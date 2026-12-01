@@ -2,7 +2,11 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
-## 2.7.2 (1. 12. 2026)
+## 2.7.3 (1. 12. 2026)
+- Tablet na výšku: Přehled ve dvou sloupcích, seznam a detail položky vedle sebe, Nastavení ve dvou sloupcích.
+- Tablet na šířku: levý panel jen s ikonami (název se ukáže jako nápověda), seznam a detail mají víc místa. Na PC beze změny.
+
+## 2.7.2 (1. 12. 2026) – APK test 11
 - Přehled v pořadí: hledání, Oblíbené, Naposledy upravené, stav synchronizace, pak ostatní (mobil i PC; na PC Oblíbené a Naposledy upravené vedle sebe).
 - Štít u loga ukazuje stav synchronizace: zelený = synchronizováno, oranžový = čeká, červený = chyba nebo data starší než den.
 

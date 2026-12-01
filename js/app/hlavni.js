@@ -166,6 +166,8 @@ function vykresli() {
       h('button', { class: 'horni-zamek', 'aria-label': L('Zamknout'), title: L('Zamknout'), onclick: () => zamkni() }, ik('lock', 18))));
   app.replaceChildren(h('div', { class: 'rozlozeni sekce-' + S.sekce + (S.vybrana ? ' s-detailem' : '') + (S.klid ? ' klid' : '') + (prechod.length && !S.klid ? ' ' + prechod.join(' ') : '') }, horni, bocni, obsah, spodni));
   naplanujNahoru();
+  // tablet na šířku má boční panel jen s ikonami – název položky jako nápověda
+  document.querySelectorAll('.bocni .nav-pol, .bocni-pata .btn').forEach((b) => { if (!b.title) b.title = b.textContent.trim(); });
   if (animSkore && !bezPohybu()) {
     const sk = document.querySelector('.skore'); if (sk) { sk.classList.add('nabeh'); setTimeout(() => sk.classList.remove('nabeh'), 750); nabehniCislo(sk.querySelector('b'), +sk.querySelector('b').textContent, 700); }
     document.querySelectorAll('.prehled-dlazdice b').forEach((b) => nabehniCislo(b, +b.textContent, 600));
