@@ -101,7 +101,7 @@ function vykresli() {
   navZapis();
   const polozky = S.trezor.polozky(false);
   const bocni = h('nav', { class: 'bocni', 'aria-label': L('Hlavní navigace') },
-    h('div', { class: 'bocni-logo' }, h('button', { class: 'logo-tl', title: L('Přehled'), onclick: () => jdi('prehled') }, ik('shield', 26), h('span', null, 'PassSAFE')), prepinacTematu('vlevo')),
+    h('div', { class: 'bocni-logo' }, h('button', { class: 'logo-tl', title: L('Přehled'), onclick: () => jdi('prehled') }, ik('shield', 26), h('span', { class: 'logo-text' }, h('span', null, 'PassSAFE'), h('small', { class: 'logo-verze' }, 'v' + VERZE))), prepinacTematu('vlevo')),
     NAV.filter((n) => n.id !== 'trezor').map((n) => h('button', { class: 'nav-pol' + (S.sekce === n.id ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik), n.txt)),
     h('div', { class: 'bocni-nadpis' }, L('Kategorie')),
     h('button', {
@@ -161,7 +161,7 @@ function vykresli() {
   if (prechod.length && !S.klid) setTimeout(() => { const r = document.querySelector('.rozlozeni'); if (r) r.classList.remove('vstup', 'prechod-sekce', 'prechod-detail'); }, 450);
   pozadi(S.sekce === 'trezor' ? 'seznam' : 'jine');
   const horni = h('header', { class: 'horni-radek' },
-    h('span', { class: 'horni-logo' }, ik('shield', 16), h('b', null, 'PassSAFE'), h('small', null, 'v' + VERZE)),
+    h('span', { class: 'horni-logo' }, ik('shield', 18), h('span', { class: 'logo-text' }, h('b', null, 'PassSAFE'), h('small', { class: 'logo-verze' }, 'v' + VERZE))),
     h('span', { class: 'horni-vpravo' }, h('span', { class: 'horni-pocet' }, pocetText(S.trezor.polozky(false).length)),
       h('button', { class: 'horni-zamek', 'aria-label': L('Zamknout'), title: L('Zamknout'), onclick: () => zamkni() }, ik('lock', 18))));
   app.replaceChildren(h('div', { class: 'rozlozeni sekce-' + S.sekce + (S.vybrana ? ' s-detailem' : '') + (S.klid ? ' klid' : '') + (prechod.length && !S.klid ? ' ' + prechod.join(' ') : '') }, horni, bocni, obsah, spodni));

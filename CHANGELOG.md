@@ -10,6 +10,7 @@ Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo ve
 - Smazání trezoru: kromě hlavního hesla je potřeba napsat SMAZAT, s varováním, když trezor není na Google Disku.
 - Tlačítka všude souměrně přes celou šířku (1 celé, 2 napůl, 3 = 2 + 1, 4 = 2×2), na mobilu i PC. V detailu položky páry Smazat + Upravit a Přesunout + Duplikovat.
 - Oblíbené se synchronizují mezi zařízeními (ověřeno testem oběma směry).
+- Pod názvem PassSAFE vedle loga je malé číslo verze (na PC i v mobilu).
 
 ## 2.7.0 (1. 12. 2026)
 - Dolní menu na mobilu: Přehled, Trezor, Oblíbené, Nastavení.
