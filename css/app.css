@@ -384,7 +384,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 
 /* přehled (hlavní obrazovka) */
 .logo-tl { display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
-.logo-tl:hover span { color: var(--accent); }
+.logo-tl:hover .logo-text > span { color: var(--accent); }
 .prehled { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-content: start; max-width: 1100px; padding: 16px; margin: 0 auto; width: 100%; box-sizing: border-box; }
 .prehled .karta { margin: 0; }
 .prehled .karta h2 { margin-top: 0; }
@@ -707,6 +707,13 @@ details[open] > summary::before { transform: rotate(90deg); }
 .logo-text { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
 .logo-verze { color: var(--text-2); font-size: 11px; font-weight: 500; letter-spacing: .02em; }
 .logo-tl:hover .logo-verze { color: var(--text-2); }
-/* PC: Oblíbené a Naposledy upravené úplně nahoře na Přehledu (vedle sebe) */
-@media (min-width: 900px) { .prehled > .prehled-fav, .prehled > .prehled-nedavne { order: -1; } }
+/* Přehled: hledání, banner a stav synchronizace přes celou šířku */
+.prehled-hledat, .prehled-banner, .prehled-sync { grid-column: 1 / -1; }
+.prehled-sync .sync-btn { width: 100%; justify-content: center; }
 .prehled-hlava > .akce { width: 100%; }
+/* štít u loga = stav synchronizace */
+.logo-stit { display: inline-flex; color: var(--text); transition: color .3s; }
+.logo-stit[data-stav="ok"] { color: var(--ok); }
+.logo-stit[data-stav="ceka"] { color: #f08c1a; }
+.logo-stit[data-stav="chyba"] { color: #e5484d; }
+.bocni-logo .logo-stit .ik { color: inherit; }

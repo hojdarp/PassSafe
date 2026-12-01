@@ -2,7 +2,11 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
-## 2.7.1 (1. 12. 2026)
+## 2.7.2 (1. 12. 2026)
+- Přehled v pořadí: hledání, Oblíbené, Naposledy upravené, stav synchronizace, pak ostatní (mobil i PC; na PC Oblíbené a Naposledy upravené vedle sebe).
+- Štít u loga ukazuje stav synchronizace: zelený = synchronizováno, oranžový = čeká, červený = chyba nebo data starší než den.
+
+## 2.7.1 (1. 12. 2026) – APK test 10
 - Synchronizace proběhne sama hned po odemčení. Když na webu vypršelo přihlášení Google (po hodině), otevře se přihlášení rovnou při odemčení.
 - Opravena zaseknutá synchronizace po zamčení a odemčení („Synchronizace už probíhá…“, nic se nedělo).
 - Synchronizovat teď funguje napoprvé: když už synchronizace běží, počká na ni a proběhne znovu.

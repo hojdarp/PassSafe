@@ -101,7 +101,7 @@ function vykresli() {
   navZapis();
   const polozky = S.trezor.polozky(false);
   const bocni = h('nav', { class: 'bocni', 'aria-label': L('Hlavní navigace') },
-    h('div', { class: 'bocni-logo' }, h('button', { class: 'logo-tl', title: L('Přehled'), onclick: () => jdi('prehled') }, ik('shield', 26), h('span', { class: 'logo-text' }, h('span', null, 'PassSAFE'), h('small', { class: 'logo-verze' }, 'v' + VERZE))), prepinacTematu('vlevo')),
+    h('div', { class: 'bocni-logo' }, h('button', { class: 'logo-tl', title: L('Přehled'), onclick: () => jdi('prehled') }, stitSync(26), h('span', { class: 'logo-text' }, h('span', null, 'PassSAFE'), h('small', { class: 'logo-verze' }, 'v' + VERZE))), prepinacTematu('vlevo')),
     NAV.filter((n) => n.id !== 'trezor').map((n) => h('button', { class: 'nav-pol' + (S.sekce === n.id ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik), n.txt)),
     h('div', { class: 'bocni-nadpis' }, L('Kategorie')),
     h('button', {
@@ -161,7 +161,7 @@ function vykresli() {
   if (prechod.length && !S.klid) setTimeout(() => { const r = document.querySelector('.rozlozeni'); if (r) r.classList.remove('vstup', 'prechod-sekce', 'prechod-detail'); }, 450);
   pozadi(S.sekce === 'trezor' ? 'seznam' : 'jine');
   const horni = h('header', { class: 'horni-radek' },
-    h('span', { class: 'horni-logo' }, ik('shield', 18), h('span', { class: 'logo-text' }, h('b', null, 'PassSAFE'), h('small', { class: 'logo-verze' }, 'v' + VERZE))),
+    h('span', { class: 'horni-logo' }, stitSync(18), h('span', { class: 'logo-text' }, h('b', null, 'PassSAFE'), h('small', { class: 'logo-verze' }, 'v' + VERZE))),
     h('span', { class: 'horni-vpravo' }, h('span', { class: 'horni-pocet' }, pocetText(S.trezor.polozky(false).length)),
       h('button', { class: 'horni-zamek', 'aria-label': L('Zamknout'), title: L('Zamknout'), onclick: () => zamkni() }, ik('lock', 18))));
   app.replaceChildren(h('div', { class: 'rozlozeni sekce-' + S.sekce + (S.vybrana ? ' s-detailem' : '') + (S.klid ? ' klid' : '') + (prechod.length && !S.klid ? ' ' + prechod.join(' ') : '') }, horni, bocni, obsah, spodni));
@@ -277,12 +277,24 @@ function sekcePrehled(polozky) {
   if (!syncZapnuto()) upozorneni.push(h('li', null, ik('cloud', 16), L('Trezor se nesynchronizuje s Google Diskem')));
 
   const bannerDisk = bannerSync(polozky.length);
+  // pořadí (mobil i PC): hledání, oblíbené, naposledy upravené, synchronizace, pak ostatní
   return h('div', { class: 'obsah prehled' },
-    bannerDisk ? h('div', { class: 'prehled-banner' }, bannerDisk) : null,
     h('div', { class: 'prehled-hledat' }, ik('search', 18), h('input', {
       type: 'search', class: 'inp', placeholder: L('Hledat v trezoru…'), 'aria-label': L('Hledat v trezoru'),
       oninput: (e) => { S.filtr.q = e.target.value; S.filtr.typ = 'vse'; S.filtr.fav = false; S.filtr.stitek = null; S.filtr.problem = null; jdi('trezor'); const i = $('#hledat'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
     })),
+
+    h('section', { class: 'karta prehled-fav' }, h('h2', null, L('Oblíbené')),
+      obl.length ? h('div', { class: 'prehled-seznam' }, obl.map((p) => radekPolozky(p, podtitul(p) || L(Kat.def(p.type).nazev))))
+        : h('p', { class: 'drobne' }, L('Hvězdičkou v detailu položky si přidáš oblíbené sem.'))),
+
+    h('section', { class: 'karta prehled-nedavne' }, h('h2', null, L('Naposledy upravené')),
+      posledni.length ? h('div', { class: 'prehled-seznam' }, posledni.map((p) => radekPolozky(p, datum(p.modified, true)))) : h('p', { class: 'drobne' }, L('Zatím nic.'))),
+
+    bannerDisk ? h('div', { class: 'prehled-banner' }, bannerDisk) : null,
+    // stav synchronizace (zapnutá: tlačítko se stavem, vypnutá: výzva k připojení)
+    syncZapnuto() ? h('div', { class: 'prehled-sync' }, syncTlacitko('plne')) : null,
+
     h('section', { class: 'karta prehled-hlava' },
       h('div', null, h('h1', null, L('Přehled')), h('p', { class: 'drobne' }, pocetText(polozky.length) + L(' v trezoru'))),
       h('div', { class: 'akce' },
@@ -306,13 +318,6 @@ function sekcePrehled(polozky) {
 
     h('section', { class: 'karta' }, h('h2', null, L('Upozornění')),
       upozorneni.length ? h('ul', { class: 'prehled-upozorneni' }, upozorneni) : h('p', { class: 'drobne' }, L('Vše v pořádku, nic nevyžaduje pozornost.'))),
-
-    h('section', { class: 'karta prehled-fav' }, h('h2', null, L('Oblíbené')),
-      obl.length ? h('div', { class: 'prehled-seznam' }, obl.map((p) => radekPolozky(p, podtitul(p) || L(Kat.def(p.type).nazev))))
-        : h('p', { class: 'drobne' }, L('Hvězdičkou v detailu položky si přidáš oblíbené sem.'))),
-
-    h('section', { class: 'karta prehled-nedavne' }, h('h2', null, L('Naposledy upravené')),
-      posledni.length ? h('div', { class: 'prehled-seznam' }, posledni.map((p) => radekPolozky(p, datum(p.modified, true)))) : h('p', { class: 'drobne' }, L('Zatím nic.'))),
 
     h('section', { class: 'karta' }, h('h2', null, L('Kategorie')),
       h('div', { class: 'prehled-kategorie' }, Kat.seznam().map((k) => {

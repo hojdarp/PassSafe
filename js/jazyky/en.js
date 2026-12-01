@@ -628,4 +628,7 @@ window.PS_JAZYKY.en = {
   "Trezor zůstane na Google Disku, odkud ho po smazání znovu otevřeš.": "The vault stays on Google Drive, so you can open it again after deleting.",
   "Pozor: trezor není na Google Disku. Pokud nemáš stažený soubor .kdbx, hesla se ztratí natrvalo.": "Warning: the vault is not on Google Drive. If you have no downloaded .kdbx file, the passwords will be lost forever.",
   "Pro potvrzení napiš {0}:": "Type {0} to confirm:",
+  "Synchronizace čeká": "Sync pending",
+  "Problém se synchronizací nebo stará data": "Sync problem or outdated data",
+  "Synchronizováno": "Synced",
 };

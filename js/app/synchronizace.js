@@ -151,6 +151,7 @@ const syncZapnuto = () => !!(S.sync && S.sync.zapnuto);
 
 async function ulozSync(zmena) {
   S.sync = zmena === null ? {} : Object.assign({}, S.sync, zmena);
+  obnovStit();
   await U.ulozSyncStav(S.sync);
 }
 
@@ -179,6 +180,27 @@ function stavSync(st, text) {
   });
   const k = $('#disk-stav');
   if (k) k.textContent = popisSync();
+  obnovStit();
+}
+
+// štít u loga podle synchronizace: zelený = synchronizováno, oranžový = čeká (odesílání, přihlášení, bez připojení),
+// červený = chyba nebo data starší než den; bez synchronizace barvu nemá
+function barvaStitu() {
+  if (!syncZapnuto()) return '';
+  const st = S.syncStav ? S.syncStav.st : 'nic';
+  if (st === 'chyba') return 'chyba';
+  if (S.sync.cas && Date.now() - S.sync.cas > 24 * 3600 * 1000 && st !== 'bezi') return 'chyba';
+  if (st === 'ok' && !S.sync.spinavy) return 'ok';
+  return 'ceka';
+}
+const POPIS_STITU = { ok: L('Synchronizováno'), ceka: L('Synchronizace čeká'), chyba: L('Problém se synchronizací nebo stará data') };
+function stitSync(vel) {
+  const b = barvaStitu();
+  return h('span', { class: 'logo-stit', 'data-stav': b, title: POPIS_STITU[b] || '' }, ik('shield', vel));
+}
+function obnovStit() {
+  const b = barvaStitu();
+  document.querySelectorAll('.logo-stit').forEach((el) => { el.dataset.stav = b; el.title = POPIS_STITU[b] || ''; });
 }
 
 function popisSync() {
