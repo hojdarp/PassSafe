@@ -124,7 +124,10 @@ function vykresli() {
   S.vstup = false; S.predSekce = S.sekce; S.predVybrana = S.vybrana;
   if (prechod.length && !S.klid) setTimeout(() => { const r = document.querySelector('.rozlozeni'); if (r) r.classList.remove('vstup', 'prechod-sekce', 'prechod-detail'); }, 450);
   pozadi(S.sekce === 'trezor' ? 'seznam' : 'jine');
-  app.replaceChildren(h('div', { class: 'rozlozeni sekce-' + S.sekce + (S.vybrana ? ' s-detailem' : '') + (S.klid ? ' klid' : '') + (prechod.length && !S.klid ? ' ' + prechod.join(' ') : '') }, bocni, obsah, spodni));
+  const horni = h('header', { class: 'horni-radek' },
+    h('span', { class: 'horni-logo' }, ik('shield', 16), h('b', null, 'PassSAFE'), h('small', null, 'v' + VERZE)),
+    h('span', { class: 'horni-pocet' }, pocetText(S.trezor.polozky(false).length)));
+  app.replaceChildren(h('div', { class: 'rozlozeni sekce-' + S.sekce + (S.vybrana ? ' s-detailem' : '') + (S.klid ? ' klid' : '') + (prechod.length && !S.klid ? ' ' + prechod.join(' ') : '') }, horni, bocni, obsah, spodni));
   if (animSkore && !bezPohybu()) {
     const sk = document.querySelector('.skore'); if (sk) { sk.classList.add('nabeh'); setTimeout(() => sk.classList.remove('nabeh'), 750); nabehniCislo(sk.querySelector('b'), +sk.querySelector('b').textContent, 700); }
     document.querySelectorAll('.prehled-dlazdice b').forEach((b) => nabehniCislo(b, +b.textContent, 600));

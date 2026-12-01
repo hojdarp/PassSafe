@@ -224,7 +224,7 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
       await p.click('.nav-pol:has-text("Nastavení")'); await p.click('.nast-oblast:has-text("Vzhled")');
       await p.click('.schemata[aria-label="' + skup + '"] .schema:has-text("' + t + '")');
       if (t === temata[0]) await p.screenshot({ path: SH + 'tema-nastaveni-' + rezim + '.png' });
-      { await p.click('.nast-zalozka:has-text("Zabezpečení")'); const k = p.locator('.karta').first(); await k.evaluate((e) => e.scrollIntoView()); await p.waitForTimeout(200);
+      { await p.click('.nast-zalozka:has-text("Ochrana")'); const k = p.locator('.karta').first(); await k.evaluate((e) => e.scrollIntoView()); await p.waitForTimeout(200);
         await k.screenshot({ path: SH + 'prep-' + rezim + '-' + t + '.png', animations: 'disabled', timeout: 5000 }).catch(() => {}); }
       await p.click('.nav-pol:has-text("Vše")'); await p.click('.polozka-hlavni:has-text("Router")');
       await p.waitForTimeout(150);
@@ -463,10 +463,10 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   ok(await p.locator('.nast-oblast').count() === 6, 'nastavení: rozcestník se 6 oblastmi');
   await p.screenshot({ path: SH + 'pc-nast-rozcestnik.png' });
   await p.click('.nast-oblast:has-text("Zabezpečení")');
-  ok(await p.locator('.nast-zalozka.aktivni:has-text("Zabezpečení")').count() === 1 && await p.locator('.schemata').count() === 0, 'zabezpečení samostatně');
+  ok(await p.locator('.nast-zalozka.aktivni:has-text("Ochrana")').count() === 1 && await p.locator('.schemata').count() === 0, 'zabezpečení samostatně');
   await p.screenshot({ path: SH + 'pc-nast-zabezpeceni.png' });
   await p.click('.nast-zalozka:has-text("Zálohy")'); await p.click('.nav-horni .nav-zpet'); await p.waitForTimeout(300);
-  ok(await p.locator('.nast-zalozka.aktivni:has-text("Zabezpečení")').count() === 1, 'Zpět mezi oblastmi');
+  ok(await p.locator('.nast-zalozka.aktivni:has-text("Ochrana")').count() === 1, 'Zpět mezi oblastmi');
   await p.click('.nast-drobecky .odkaz');
   ok(await p.locator('.nast-oblast').count() === 6, 'drobečková navigace zpět na rozcestník');
 

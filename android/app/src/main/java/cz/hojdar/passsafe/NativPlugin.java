@@ -6,7 +6,6 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
-import android.view.WindowManager;
 
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
@@ -40,7 +39,7 @@ import javax.crypto.spec.GCMParameterSpec;
  *  - otisk prstu: hlavní heslo se šifruje klíčem v Android Keystore, který jde použít jen po ověření otiskem
  *    (klíč se zneplatní, když se v telefonu změní otisky),
  *  - Google Disk: přístupový token s oprávněním drive.file přes Google Identity (bez okna prohlížeče),
- *  - zákaz snímků obrazovky.
+ *  - (zákaz snímků obrazovky je v testovací verzi vypnutý).
  */
 @CapacitorPlugin(name = "PassSafeNativ")
 public class NativPlugin extends Plugin {
@@ -52,7 +51,7 @@ public class NativPlugin extends Plugin {
     @Override
     public void load() {
         souhlas = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::poSouhlasu);
-        getActivity().runOnUiThread(() -> getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE));
+        // Snímky obrazovky jsou v testovací verzi povolené (kvůli hlášení chyb). Zákaz: FLAG_SECURE.
     }
 
     // ------------------------------------------------------------ Google Disk

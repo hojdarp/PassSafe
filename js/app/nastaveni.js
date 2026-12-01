@@ -187,7 +187,7 @@ function kartaKategorie() {
       return h('li', null,
         h('span', { class: 'avatar' }, ik(k.ikona)),
         h('span', { class: 'kat-text' }, h('b', null, k.nazev),
-          h('span', { class: 'drobne' }, pocetText(n) + ' · ' + (k.pole.length ? 'polí navíc: ' + k.pole.length : 'jen základní pole'))),
+          h('span', { class: 'drobne' }, pocetText(n) + (k.pole.length ? ' · +' + k.pole.length + ' ' + (k.pole.length === 1 ? 'pole' : k.pole.length < 5 ? 'pole' : 'polí') : ''))),
         h('button', { class: 'btn ikonove', 'aria-label': 'Posunout nahoru', title: 'Nahoru', disabled: i === 0, onclick: () => posun(i, -1) }, ik('up')),
         h('button', { class: 'btn ikonove', 'aria-label': 'Posunout dolů', title: 'Dolů', disabled: i === seznam.length - 1, onclick: () => posun(i, 1) }, ik('down')),
         h('button', { class: 'btn ikonove', 'aria-label': 'Upravit ' + k.nazev, title: 'Upravit', onclick: () => editorKategorie(k) }, ik('edit')),
@@ -487,7 +487,7 @@ function sekceNastaveni() {
     ['zalohy', 'Zálohy a import', 'download', 'Soubor na PC, stažení zálohy, historie verzí, záchranný list, import z CSV', ''],
     ['trezor', 'O trezoru', 'lock', 'Informace o trezoru, soukromí, smazání z tohoto zařízení', 'PassSAFE ' + VERZE]
   ];
-  const KRATKE = { sync: 'Sync', zalohy: 'Zálohy' };
+  const KRATKE = { zabezpeceni: 'Ochrana', sync: 'Sync', zalohy: 'Zálohy' };
   const akt = OBLASTI.find((o) => o[0] === S.nastSekce);
   if (!akt) {
     return h('div', { class: 'obsah jeden-sloupec' },

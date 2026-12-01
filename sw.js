@@ -1,5 +1,5 @@
 /* PassSAFE – service worker: aplikace funguje offline. Data trezoru tu nejsou, jen soubory aplikace. */
-const VERZE = 'passsafe-2.6.1';
+const VERZE = 'passsafe-2.6.2';
 const SOUBORY = [
   './', 'index.html', 'oauth.html', 'soukromi.html', 'css/app.css', 'manifest.webmanifest',
   'lib/kdbxweb.min.js', 'lib/argon2.umd.min.js', 'lib/capacitor.js', 'js/nativ.js',
