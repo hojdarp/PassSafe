@@ -4,7 +4,8 @@
   'use strict';
 
   const K = window.kdbxweb;
-  const { TYPY, CHRANENE } = window.PS_TYPY;
+  const Kat = window.PS_Kat;
+  const { CHRANENE, STANDARD, ZAKLAD, ZAKLAD_KLICE } = Kat;
 
   // Argon2 pro kdbxweb (paměť přichází v KiB)
   K.CryptoEngine.setArgon2Impl((password, salt, memory, iterations, length, parallelism, type) => {
@@ -19,7 +20,7 @@
   const KDF = { memory: 64 * 1024 * 1024, iterations: 3, parallelism: 2 };
   const META_TYP = 'PassSAFE.Typ';
   const META_FAV = 'PassSAFE.Oblíbené';
-  const STANDARD = ['Title', 'UserName', 'Password', 'URL', 'Notes'];
+  const META_KAT = 'PassSAFE.kategorie';
 
   const PV = (s) => K.ProtectedValue.fromString(s == null ? '' : String(s));
   const txt = (v) => (v == null ? '' : v instanceof K.ProtectedValue ? v.getText() : String(v));
@@ -46,7 +47,9 @@
       const t = new Trezor(db);
       const kos = t.kos();
       if (kos) kos.name = 'Koš';
-      for (const typ of window.PS_TYPY.PORADI) t.skupina(typ);
+      Kat.nastav(Kat.vychoziNove());
+      t.nastavData(META_KAT, { seznam: Kat.seznam() });
+      for (const k of Kat.seznam()) t.skupina(k.id);
       return t;
     }
 
@@ -64,15 +67,62 @@
 
     async uloz() { return this.db.save(); }
 
-    // údaje pro synchronizaci (adresa a přihlášení k NAS) – uložené šifrovaně uvnitř trezoru
-    syncUdaje() {
-      const v = this.db.meta.customData && this.db.meta.customData.get('PassSAFE.sync');
+    // vlastní data aplikace uložená šifrovaně v trezoru (synchronizují se s ním)
+    data(klic) {
+      const v = this.db.meta.customData && this.db.meta.customData.get(klic);
       try { return v && v.value ? JSON.parse(v.value) : null; } catch (e) { return null; }
     }
-    nastavSyncUdaje(o) {
+    nastavData(klic, o) {
       if (!this.db.meta.customData) this.db.meta.customData = new Map();
-      if (o) this.db.meta.customData.set('PassSAFE.sync', { value: JSON.stringify(o), lastModified: new Date() });
-      else this.db.meta.customData.delete('PassSAFE.sync');
+      if (o != null) this.db.meta.customData.set(klic, { value: JSON.stringify(o), lastModified: new Date() });
+      else this.db.meta.customData.delete(klic);
+    }
+
+    // kategorie: seznam definic v trezoru, nebo výchozí
+    nactiKategorie() {
+      const d = this.data(META_KAT);
+      // nezměněné kategorie ze starších verzí převeď na nové výchozí (uloží se s další změnou)
+      if (Kat.nastav(d && d.seznam)) this.nastavData(META_KAT, Object.assign({}, d, { seznam: Kat.seznam() }));
+      // staré údaje synchronizace přes NAS (verze 1.1) už nejsou potřeba
+      if (this.data('PassSAFE.sync')) this.nastavData('PassSAFE.sync', null);
+      return Kat.seznam();
+    }
+    ulozKategorie(seznam) {
+      const stare = new Map(Kat.seznam().map((k) => [k.id, k.nazev]));
+      Kat.nastav(seznam);
+      // přejmenované kategorie = přejmenovat i skupinu v KDBX
+      for (const k of Kat.seznam()) {
+        const puv = stare.get(k.id);
+        if (puv && puv !== k.nazev) {
+          const g = this.najdiSkupinu(puv);
+          if (g && !this.najdiSkupinu(k.nazev)) { g.name = k.nazev; g.times.update(); }
+        }
+        this.skupina(k.id);
+      }
+      this.nastavData(META_KAT, { verze: 1, seznam: Kat.seznam() });
+    }
+    pocetVKategorii(id, sKosem) {
+      let n = 0;
+      for (const e of this.zaznamy(false)) if (typZaznamu(e) === id) n++;
+      if (sKosem) for (const e of this.zaznamy(true)) if (typZaznamu(e) === id) n++;
+      return n;
+    }
+    smazKategorii(id) {
+      if (this.pocetVKategorii(id, false)) throw new Error('NENI_PRAZDNA');
+      const def = Kat.def(id);
+      const g = this.najdiSkupinu(def.nazev);
+      if (g && !g.entries.length && !g.groups.length) this.db.remove(g);
+      this.ulozKategorie(Kat.seznam().filter((k) => k.id !== id));
+    }
+    presun(id, novyTyp) {
+      const e = this.najdi(id);
+      if (!e) return;
+      const p = zaznamNaPolozku(e);
+      p.type = novyTyp;
+      e.pushHistory();
+      polozkaDoZaznamu(p, e);
+      this.db.move(e, this.skupina(novyTyp));
+      e.times.update();
     }
 
     // sloučí vzdálenou verzi souboru do tohoto trezoru; heslo jen když je na serveru jiné
@@ -106,12 +156,13 @@
       return u && !u.empty ? this.db.getGroup(u) : null;
     }
 
+    najdiSkupinu(jmeno) {
+      return this.db.getDefaultGroup().groups.find((x) => x.name === jmeno) || null;
+    }
+
     skupina(typ) {
-      const root = this.db.getDefaultGroup();
-      const jmeno = TYPY[typ].skupina;
-      let g = root.groups.find((x) => x.name === jmeno);
-      if (!g) g = this.db.createGroup(root, jmeno);
-      return g;
+      const jmeno = Kat.def(typ).nazev;
+      return this.najdiSkupinu(jmeno) || this.db.createGroup(this.db.getDefaultGroup(), jmeno);
     }
 
     *zaznamy(veKosi) {
@@ -124,6 +175,12 @@
       for (const e of root.allEntries()) {
         if (vKosi(e) === !!veKosi) yield e;
       }
+    }
+
+    veKosi(e) {
+      const kos = this.kos();
+      for (let g = e.parentGroup; g; g = g.parentGroup) if (kos && g === kos) return true;
+      return false;
     }
 
     najdi(id) {
@@ -143,8 +200,25 @@
         e = this.db.createEntry(this.skupina(p.type));
       }
       polozkaDoZaznamu(p, e);
+      // změněná kategorie = přesunout i do její skupiny (mimo koš)
+      const cil = this.skupina(p.type);
+      if (e.parentGroup !== cil && !this.veKosi(e)) this.db.move(e, cil);
       e.times.update();
       return e.uuid.id;
+    }
+
+    // předchozí hesla položky z historie KDBX (nejnovější první, bez opakování a bez současného)
+    historieHesel(id) {
+      const e = this.najdi(id);
+      if (!e) return [];
+      const ted = txt(e.fields.get('Password')), vidane = new Set([ted]), out = [];
+      for (let i = e.history.length - 1; i >= 0; i--) {
+        const h = e.history[i], heslo = txt(h.fields.get('Password'));
+        if (!heslo || vidane.has(heslo)) continue;
+        vidane.add(heslo);
+        const t = h.times.lastModTime; out.push({ heslo, cas: t ? new Date(t).getTime() : 0 });
+      }
+      return out;
     }
 
     smaz(id) { const e = this.najdi(id); if (e) this.db.remove(e); }
@@ -171,29 +245,41 @@
   function odhadniTyp(e) {
     const f = e.fields;
     const ma = (k) => txt(f.get(k)).trim() !== '';
-    if (ma('SSID')) return 'wifi';
-    if (ma('Platforma')) return 'game';
-    if (ma('Číslo karty')) return 'card';
-    if (ma('UserName') || ma('Password') || ma('URL')) return 'web';
-    for (const k of f.keys()) if (!STANDARD.includes(k) && !k.startsWith('PassSAFE.')) return 'custom';
-    return 'note';
+    // podle skupiny (KeePass soubory z jiných aplikací)
+    const g = e.parentGroup && e.parentGroup.name;
+    const podleSkupiny = g && Kat.seznam().find((k) => k.nazev === g);
+    if (podleSkupiny) return podleSkupiny.id;
+    if (ma('SSID') && Kat.existuje('wifi')) return 'wifi';
+    if (ma('Platforma') && Kat.existuje('game')) return 'game';
+    if (ma('Číslo karty') && Kat.existuje('card')) return 'card';
+    if ((ma('UserName') || ma('Password') || ma('URL')) && Kat.existuje('web')) return 'web';
+    if (!ma('UserName') && !ma('Password') && Kat.existuje('note')) {
+      let jine = false;
+      for (const k of f.keys()) if (!STANDARD.includes(k) && !k.startsWith('PassSAFE.')) jine = true;
+      if (!jine) return 'note';
+    }
+    return Kat.existuje('custom') ? 'custom' : Kat.seznam()[0].id;
+  }
+
+  function typZaznamu(e) {
+    const t = txt(e.fields.get(META_TYP));
+    return t && Kat.existuje(t) ? t : odhadniTyp(e);
   }
 
   function zaznamNaPolozku(e) {
-    let type = txt(e.fields.get(META_TYP));
-    if (!TYPY[type]) type = odhadniTyp(e);
-    const def = TYPY[type];
+    const type = typZaznamu(e);
+    const def = Kat.def(type);
     const f = {};
     const pouzite = new Set(['Title', 'Notes', META_TYP, META_FAV]);
-    for (const pole of def.pole) {
-      f[pole.k] = txt(e.fields.get(pole.kdbx));
+    for (const pole of Kat.vsechnaPole(def)) {
+      f[pole.kdbx] = txt(e.fields.get(pole.kdbx));
       pouzite.add(pole.kdbx);
     }
     const custom = [];
     for (const [k, v] of e.fields) {
       if (pouzite.has(k) || k.startsWith('PassSAFE.')) continue;
       const hodnota = txt(v);
-      if (STANDARD.includes(k) && hodnota === '') continue;
+      if (hodnota === '') continue;
       custom.push({ name: k, value: hodnota, hidden: v instanceof K.ProtectedValue });
     }
     return {
@@ -212,30 +298,32 @@
   }
 
   function polozkaDoZaznamu(p, e) {
-    const def = TYPY[p.type];
+    const def = Kat.def(p.type);
     const pole = new Map();
     let title = (p.title || '').trim();
-    if (!title && p.type === 'wifi') title = (p.f.ssid || '').trim();
+    if (!title && p.f) title = String(p.f.SSID || p.f.UserName || p.f['E-mail'] || '').trim();
     pole.set('Title', title || 'Bez názvu');
     pole.set('UserName', '');
     pole.set('Password', PV(''));
     pole.set('URL', '');
     pole.set('Notes', p.notes || '');
-    for (const d of def.pole) {
-      const v = p.f[d.k] == null ? '' : String(p.f[d.k]);
+    for (const d of Kat.vsechnaPole(def)) {
+      const v = p.f[d.kdbx] == null ? '' : String(p.f[d.kdbx]);
       if (v === '' && !STANDARD.includes(d.kdbx)) continue;
       pole.set(d.kdbx, CHRANENE.has(d.kind) ? PV(v) : v);
     }
+    // vyplněná pole, která nová kategorie nemá, se nezahodí (zůstanou jako vlastní pole)
+    if (p.f) {
+      for (const [k, v] of Object.entries(p.f)) {
+        if ((pole.has(k) && txt(pole.get(k)) !== '') || v == null || String(v) === '') continue;
+        if (!(p.custom || []).some((c) => c.name === k)) (p.custom = p.custom || []).push({ name: k, value: String(v), hidden: e.fields.get(k) instanceof K.ProtectedValue });
+      }
+    }
     for (const c of p.custom || []) {
       const n = (c.name || '').trim();
-      if (!n || pole.has(n) && !STANDARD.includes(n)) continue;
-      if (STANDARD.includes(n) && n !== 'Notes' && n !== 'Title') {
-        // standardní pole KeePassu, které daný typ nepoužívá
-        pole.set(n, n === 'Password' || c.hidden ? PV(c.value) : c.value);
-        continue;
-      }
-      if (n === 'Notes' || n === 'Title') continue;
-      pole.set(n, c.hidden ? PV(c.value) : String(c.value || ''));
+      if (!n || n === 'Title' || n === 'Notes' || n.startsWith('PassSAFE.')) continue;
+      if (pole.has(n) && !(STANDARD.includes(n) && txt(pole.get(n)) === '')) continue;
+      pole.set(n, c.hidden || n === 'Password' ? PV(c.value) : String(c.value || ''));
     }
     pole.set(META_TYP, p.type);
     if (p.fav) pole.set(META_FAV, '1');
