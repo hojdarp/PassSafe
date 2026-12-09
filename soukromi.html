@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'">
+  <meta name="referrer" content="no-referrer">
+  <title>PassSAFE – zásady ochrany soukromí</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <main class="stranka">
+    <section class="karta">
+      <h1>Zásady ochrany soukromí – PassSAFE</h1>
+      <p class="drobne">Platné od 30. 11. 2026</p>
+      <h2>Stručně</h2>
+      <p>PassSAFE nemá žádný vlastní server. Hesla a ostatní údaje se šifrují přímo ve tvém zařízení a autor aplikace k nim nemá přístup.</p>
+      <h2>Jaká data aplikace zpracovává</h2>
+      <ul>
+        <li><b>Obsah trezoru</b> (hesla, poznámky a další položky) je uložený jen jako zašifrovaný soubor ve formátu KeePass KDBX4 (AES-256, Argon2id). Bez hlavního hesla ho nikdo nepřečte.</li>
+        <li><b>Hlavní heslo</b> se nikam neukládá ani neodesílá. Když zapneš odemykání otiskem prstu, uloží se hlavní heslo jen v tomto zařízení, zašifrované klíčem, který uvolní jen čtečka otisků. Otisk samotný aplikace nikdy nevidí.</li>
+        <li><b>Google Disk</b> (volitelně): když ho připojíš, aplikace na tvůj Disk ukládá jen zašifrovaný soubor trezoru do složky PassSAFE. Používá oprávnění <code>drive.file</code>, takže vidí jen soubory, které sama vytvořila, nic jiného na tvém Disku. Přihlašovací token se ukládá jen v zařízení a vyprší přibližně za hodinu. Z účtu Google aplikace čte jen e-mailovou adresu, aby ti ukázala, ke kterému účtu je trezor připojený.</li>
+        <li><b>Nastavení aplikace</b> (vzhled, zámek, schránka) se ukládá jen v zařízení.</li>
+      </ul>
+      <h2>Co aplikace nedělá</h2>
+      <ul>
+        <li>Nepoužívá analytiku, reklamy, sledování ani cizí skripty.</li>
+        <li>Neprodává ani nesdílí žádná data. Data neopouštějí zařízení jinak než jako zašifrovaný soubor na tvém Google Disku.</li>
+      </ul>
+      <h2>Smazání dat</h2>
+      <p>V Nastavení → Tento trezor smažeš všechna data z tohoto zařízení. Soubor na Google Disku smažeš na drive.google.com ve složce PassSAFE. Přístup aplikace k účtu Google zrušíš na myaccount.google.com/permissions.</p>
+      <h2>Kontakt</h2>
+      <p>PassSAFE je soukromá aplikace. Dotazy k soukromí posílej provozovateli aplikace.</p>
+    </section>
+  </main>
+</body>
+</html>

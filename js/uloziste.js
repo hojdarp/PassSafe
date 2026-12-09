@@ -48,16 +48,20 @@
     async historie() { return (await get('historie')) || []; },
 
     async smazVse() {
-      await del('trezor'); await del('historie'); await del('soubor'); await del('posledniZaloha'); await del('sync');
+      for (const k of ['trezor', 'historie', 'soubor', 'posledniZaloha', 'sync', 'bio', 'gtoken']) await del(k);
     },
 
     async nastaveni() {
-      return Object.assign({ zamekMin: 5, zamekPriSkryti: true, schrankaS: 30, motiv: 'auto' }, (await get('nastaveni')) || {});
+      return Object.assign({ zamekMin: 5, zamykatHned: false, schrankaS: 30, kopirovatHesla: false, motiv: 'auto', temaD: 'grafit', temaS: 'grafit', efekty: true, pozadiVolba: 'puvodni', pozadi: true }, (await get('nastaveni')) || {});
     },
     async ulozNastaveni(n) { await set('nastaveni', n); },
 
     async syncStav() { return (await get('sync')) || {}; },
     async ulozSyncStav(o) { await set('sync', o); },
+
+    // obecné hodnoty jen pro toto zařízení (token Google, otisk prstu…)
+    hodnota: (k) => get(k),
+    nastavHodnotu: (k, v) => (v == null ? del(k) : set(k, v)),
 
     async posledniZaloha() { return (await get('posledniZaloha')) || 0; },
     async oznacZalohu() { await set('posledniZaloha', Date.now()); },
