@@ -7,7 +7,9 @@ function obal(...deti) {
   pozadi('prihlaseni');
   app.replaceChildren(h('main', { class: 'uvod' },
     h('div', { class: 'uvod-karta' },
-      h('div', { class: 'logo' + (S.zamykani ? ' zaklapnuto' : '') }, ik(S.zamykani ? 'lock' : 'shield', 38)),
+      // ilustrace podle tématu (CSS --ilu), zámek sedí na jejím horním okraji; u Grafitu bez obrázku
+      h('div', { class: 'uvod-ilu' }, h('div', { class: 'uvod-ilu-obr', 'aria-hidden': 'true' }),
+        h('div', { class: 'logo' + (S.zamykani ? ' zaklapnuto' : '') }, ik(S.zamykani ? 'lock' : 'shield', 38))),
       h('h1', null, 'PassSAFE'),
       ...deti)));
 }

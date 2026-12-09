@@ -13,8 +13,8 @@ const CFG = window.PS_CONFIG || (window.PS_CONFIG = {});
 const VERZE = '2.7.3';
 
 const TEMATA = {
-  d: [['grafit', L('Grafit'), '#0e0e10', '#18181b', '#e4e4e7'], ['pulnoc', L('Půlnoc'), '#0a1020', '#111a2e', '#60a5fa'], ['les', L('Les'), '#0b130f', '#122019', '#4ade80'], ['lilek', L('Lilek'), '#120e1a', '#1b1527', '#c4a5fb'], ['jantar', L('Jantar'), '#14110d', '#1e1a14', '#fbbf24']],
-  s: [['grafit', L('Grafit'), '#f4f4f5', '#ffffff', '#27272a'], ['obloha', L('Obloha'), '#eaf1fb', '#ffffff', '#1d4ed8'], ['mentol', L('Mentol'), '#e8f4ef', '#ffffff', '#0f766e'], ['levandule', L('Levandule'), '#f1edf9', '#ffffff', '#6d28d9'], ['pisek', L('Písek'), '#f6f0e6', '#fffdf9', '#b45309']],
+  d: [['grafit', L('Grafit'), '#0e0e10', '#18181b', '#e4e4e7'], ['pulnoc', L('Půlnoc'), '#0a1020', '#111a2e', '#60a5fa'], ['les', L('Les'), '#0b130f', '#122019', '#4ade80'], ['lilek', L('Lilek'), '#120e1a', '#1b1527', '#c4a5fb'], ['jantar', L('Jantar'), '#14110d', '#1e1a14', '#fbbf24'], ['kryo', L('Kryo'), '#081b25', '#102b37', '#84f0f3']],
+  s: [['grafit', L('Grafit'), '#f4f4f5', '#ffffff', '#27272a'], ['obloha', L('Obloha'), '#eaf1fb', '#ffffff', '#1d4ed8'], ['mentol', L('Mentol'), '#e8f4ef', '#ffffff', '#0f766e'], ['levandule', L('Levandule'), '#f1edf9', '#ffffff', '#6d28d9'], ['pisek', L('Písek'), '#f6f0e6', '#fffdf9', '#b45309'], ['kryo', L('Kryo'), '#ecf8fa', '#ffffff', '#075d6a']],
 };
 const STARA_SCHEMATA = { tyrkys: ['les', 'mentol'], modra: ['pulnoc', 'obloha'], fialova: ['lilek', 'levandule'], oranzova: ['jantar', 'pisek'], zelena: ['les', 'mentol'] };
 
