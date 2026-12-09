@@ -115,6 +115,7 @@ window.PS_JAZYKY.en = {
  "Začni přidáním první položky.": "Start by adding your first item.",
  "Grafit": "Graphite",
  "Půlnoc": "Midnight",
+ "Kryo": "Cryo",
  "Les": "Forest",
  "Lilek": "Aubergine",
  "Jantar": "Amber",

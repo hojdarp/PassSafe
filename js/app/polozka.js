@@ -118,7 +118,7 @@ function detailPolozky(id) {
       h('button', {
         class: 'btn ikonove hvezda' + (p.fav ? ' zapnuto' : ''), 'aria-label': p.fav ? L('Odebrat z oblíbených') : L('Přidat do oblíbených'), title: L('Oblíbené'),
         onclick: async () => { p.fav = !p.fav; S.trezor.ulozPolozku(p); vykresli(); await uloz(); }
-      }, ik('star', 22))),
+      }, ik(p.fav ? 'star_fill' : 'star', 22))),
     h('div', { class: 'detail-pole' },
       pole,
       p.custom.filter((c) => c.name === 'otp').map((c) => radekTotp(c.value)),
