@@ -36,6 +36,8 @@
 :root[data-tema="s-mentol"] { --bg: #e8f4ef; --panel: #ffffff; --panel-2: #deefe7; --line: #cae1d6; --text: #0f1f19; --text-2: #46604f; --accent: #0f766e; --accent-text: #ffffff; }
 :root[data-tema="s-levandule"] { --bg: #f1edf9; --panel: #ffffff; --panel-2: #e9e2f5; --line: #dbd1ec; --text: #1c1530; --text-2: #5b5070; --accent: #6d28d9; --accent-text: #ffffff; }
 :root[data-tema="s-pisek"] { --bg: #f6f0e6; --panel: #fffdf9; --panel-2: #efe6d8; --line: #e3d6c1; --text: #2a2118; --text-2: #6b5b47; --accent: #b45309; --accent-text: #ffffff; }
+:root[data-tema="d-kryo"] { --bg: #081b25; --panel: #102b37; --panel-2: #193c49; --line: #2c5260; --text: #ecfbff; --text-2: #abcdd9; --accent: #84f0f3; --accent-text: #081b25; }
+:root[data-tema="s-kryo"] { --bg: #ecf8fa; --panel: #ffffff; --panel-2: #d9eef2; --line: #b9d6df; --text: #17323c; --text-2: #3f606d; --accent: #075d6a; --accent-text: #ffffff; }
 :root { --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent); --danger-soft: color-mix(in srgb, var(--danger) 12%, transparent); }
 
 /* obrázek na pozadí (přihlášení: fotka 55 %, seznam: kresba TOP SECRET 30 %, jinde fotka 15 %) */
@@ -750,3 +752,13 @@ details[open] > summary::before { transform: rotate(90deg); }
 .ik-oranzova { color: var(--ik-oranzova); } .ik-fialova { color: var(--ik-fialova); } .ik-ruzova { color: var(--ik-ruzova); } .ik-tyrkys { color: var(--ik-tyrkys); } .ik-seda { color: var(--ik-seda); }
 /* na plných tlačítkách a u varovných akcí ikona přebírá barvu textu */
 .btn.primarni .ik, .btn.nebezpeci .ik, .fab .ik, .toast .ik { color: inherit; }
+/* ilustrace u odemčení podle tématu (Grafit bez obrázku) */
+:root[data-tema="d-pulnoc"], :root[data-tema="s-obloha"] { --ilu: url(../img/ilustrace/safir.jpg); }
+:root[data-tema="d-les"], :root[data-tema="s-mentol"] { --ilu: url(../img/ilustrace/terminal.jpg); }
+:root[data-tema="d-lilek"], :root[data-tema="s-levandule"] { --ilu: url(../img/ilustrace/orbit.jpg); }
+:root[data-tema="d-jantar"], :root[data-tema="s-pisek"] { --ilu: url(../img/ilustrace/titan.jpg); }
+:root[data-tema="d-kryo"], :root[data-tema="s-kryo"] { --ilu: url(../img/ilustrace/kryo.jpg); }
+.uvod-ilu-obr { display: none; }
+:root[data-tema]:not([data-tema$="grafit"]) .uvod-ilu { position: relative; margin: 30px 0 14px; }
+:root[data-tema]:not([data-tema$="grafit"]) .uvod-ilu-obr { display: block; aspect-ratio: 968 / 396; border-radius: 16px; border: 1px solid var(--line); background: var(--panel) var(--ilu) center / cover no-repeat; box-shadow: 0 8px 24px #0005; }
+:root[data-tema]:not([data-tema$="grafit"]) .uvod-ilu .logo { position: absolute; left: calc(50% - 28px); top: -28px; width: 56px; height: 56px; margin: 0; border-radius: 14px; border: 0; background: var(--accent); color: var(--accent-text); box-shadow: 0 6px 18px #0006; }
