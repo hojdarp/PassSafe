@@ -184,7 +184,7 @@ label { display: block; font-size: 13px; color: var(--text-2); margin: 12px 0 4p
 .detail-nazev { flex: 1; min-width: 0; }
 .detail-nazev h2 { margin: 0 0 2px; font-size: 20px; overflow-wrap: anywhere; }
 .hvezda.zapnuto { color: #eab308; }
-.hvezda.zapnuto path { fill: currentColor; }
+.hvezda.zapnuto { color: var(--ik-zluta); }
 .detail-pole { padding: 4px 0; }
 .pole { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .pole-label { font-size: 12px; color: var(--text-2); margin-bottom: 2px; }
@@ -346,7 +346,7 @@ pre.pole-hodnota { white-space: pre-wrap; margin: 0; font: inherit; }
 .rozbal summary { cursor: pointer; color: var(--text-2); font-size: 14px; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; background: var(--panel-2); padding: 1px 5px; border-radius: 6px; word-break: break-all; }
 .polozka-nazev .hvezdicka { color: #eab308; margin-right: 4px; }
-.polozka-nazev .hvezdicka path { fill: currentColor; }
+
 .btn .ik, .cip .ik, .nav-pol .ik { flex: none; }
 .cip { display: inline-flex; align-items: center; gap: 5px; }
 .karta h2 { display: flex; align-items: center; gap: 6px; }
@@ -742,3 +742,11 @@ details[open] > summary::before { transform: rotate(90deg); }
   .bocni-pata .btn, .bocni-pata .sync-btn { font-size: 0; gap: 0; padding: 8px; width: 44px; justify-content: center; }
   .dva-sloupce { grid-template-columns: minmax(300px, 380px) 1fr; }
 }
+
+/* barevné ikony (2.7.4): barva podle významu, ve světlých tématech tmavší odstín */
+:root { --ik-modra: #60a5fa; --ik-zelena: #34d399; --ik-cervena: #f87171; --ik-zluta: #facc15; --ik-oranzova: #fb923c; --ik-fialova: #a78bfa; --ik-ruzova: #f472b6; --ik-tyrkys: #22d3ee; --ik-seda: var(--text-2); }
+:root[data-tema^="s-"] { --ik-modra: #2563eb; --ik-zelena: #059669; --ik-cervena: #dc2626; --ik-zluta: #ca8a04; --ik-oranzova: #ea580c; --ik-fialova: #7c3aed; --ik-ruzova: #db2777; --ik-tyrkys: #0891b2; }
+.ik-modra { color: var(--ik-modra); } .ik-zelena { color: var(--ik-zelena); } .ik-cervena { color: var(--ik-cervena); } .ik-zluta { color: var(--ik-zluta); }
+.ik-oranzova { color: var(--ik-oranzova); } .ik-fialova { color: var(--ik-fialova); } .ik-ruzova { color: var(--ik-ruzova); } .ik-tyrkys { color: var(--ik-tyrkys); } .ik-seda { color: var(--ik-seda); }
+/* na plných tlačítkách a u varovných akcí ikona přebírá barvu textu */
+.btn.primarni .ik, .btn.nebezpeci .ik, .fab .ik, .toast .ik { color: inherit; }

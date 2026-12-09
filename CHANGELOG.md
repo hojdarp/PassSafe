@@ -2,6 +2,10 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.4 (9. 12. 2026)
+- Nové ikony: sada Remix Icon, barevně podle významu (kategorie, akce, zabezpečení, synchronizace). Ve světlých tématech tmavší odstíny, na plných tlačítkách barva textu.
+- Oblíbená položka má plnou žlutou hvězdičku.
+
 ## 2.7.3 (1. 12. 2026)
 - Tablet na výšku: Přehled ve dvou sloupcích, seznam a detail položky vedle sebe, Nastavení ve dvou sloupcích.
 - Tablet na šířku: levý panel jen s ikonami (název se ukáže jako nápověda), seznam a detail mají víc místa. Na PC beze změny.

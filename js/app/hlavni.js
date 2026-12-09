@@ -398,7 +398,7 @@ function naplnSeznam(ul, vysledky, celkem) {
       h('button', { class: 'polozka-hlavni', onclick: () => { if (S.vyber) { prepniVyber(p.id); return; } S.vybrana = p.id; vykresli(); } },
         avatarPolozky(p),
         h('span', { class: 'polozka-text' },
-          h('span', { class: 'polozka-nazev' }, p.fav ? ik('star', 14, 'hvezdicka') : null, p.title || L('Bez názvu')),
+          h('span', { class: 'polozka-nazev' }, p.fav ? ik('star_fill', 14, 'hvezdicka') : null, p.title || L('Bez názvu')),
           h('span', { class: 'polozka-pod' }, podtitul(p) || L(def.nazev)))),
       heslo && smiKopirovatHesla() && !S.vyber ? h('button', { class: 'btn ikonove kopir', title: L('Kopírovat heslo'), 'aria-label': L('Kopírovat heslo ') + p.title, onclick: () => kopiruj(heslo, L('Heslo zkopírováno')) }, ik('copy')) : null));
   }
