@@ -2,6 +2,9 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.5 (19. 12. 2026)
+- Tlačítko Generovat je pod polem hesla přes celou šířku, pole hesla má celý řádek.
+
 ## 2.7.4 (9. 12. 2026)
 - Nové ikony: sada Remix Icon, barevně podle významu (kategorie, akce, zabezpečení, synchronizace). Ve světlých tématech tmavší odstíny, na plných tlačítkách barva textu.
 - Oblíbená položka má plnou žlutou hvězdičku.

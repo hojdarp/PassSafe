@@ -184,16 +184,19 @@ function polePrvek(d, hodnota) {
   if (tajne) {
     prvky.push(h('button', { type: 'button', class: 'btn ikonove', 'aria-label': L('Zobrazit ') + L(d.label), onclick: () => { inp.classList.toggle('tajne'); } }, ik('eye')));
   }
+  let genTl = null;
   if (d.kind === 'password') {
-    prvky.push(h('button', {
+    // Generovat pod polem hesla přes celou šířku, aby pole mělo celý řádek
+    genTl = h('button', {
       type: 'button', class: 'btn gen-tl', 'aria-label': L('Vygenerovat heslo'), title: L('Otevře generátor hesel'),
       onclick: async () => { const v = await vyberHeslo(); if (v) { inp.value = v; inp.classList.remove('tajne'); inp.dispatchEvent(new Event('input')); } }
-    }, ik('dice', 18), h('span', null, L('Generovat'))));
+    }, ik('dice', 18), h('span', null, L('Generovat')));
   }
   inp.addEventListener('input', () => { const b = inp.closest('.f-pole'); if (b) { b.classList.remove('spatne'); b.querySelector('.f-chyba').textContent = ''; } });
   return h('div', { class: 'f-pole' },
     h('label', { for: id }, L(d.label), d.req ? h('span', { class: 'povinne' }, ' *') : null),
     h('div', { class: 'f-radek' }, prvky),
+    genTl,
     d.kind === 'password' ? silomer(inp) : null,
     h('div', { class: 'f-chyba', 'aria-live': 'polite' }));
 }
