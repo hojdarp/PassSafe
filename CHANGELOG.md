@@ -2,6 +2,9 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.7 (21. 12. 2026)
+- Web: připojení ke Google Disku se obnovuje samo. Když přihlášení Google (platí hodinu) brzy vyprší, při nejbližším klepnutí v aplikaci (třeba na Odemknout) se krátce otevře okno a hned samo zavře, bez potvrzování. Jen když Google opravdu něco potřebuje (např. odhlášení z Googlu), pokračuje ve stejném okně běžné přihlášení.
+
 ## 2.7.6 (21. 12. 2026)
 - Přílohy u položek: v editoru „Přidat soubor“ (do 1 MB, např. klíč nebo certifikát), soubor se uloží zašifrovaně přímo v trezoru (KDBX, kompatibilní s KeePass). V detailu „Stáhnout“ vrátí přesně stejný soubor se stejným jménem a příponou.
 - Webová adresa v detailu položky je odkaz, klepnutím se web otevře v novém okně.

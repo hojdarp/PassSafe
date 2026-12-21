@@ -5,6 +5,7 @@ const PORT = +process.env.PORT || 8765;
 const TYPY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm' };
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 let tokeny = {};            // token -> účet
+let ticheChyba = ''; // co Google vrátí na prompt=none (prázdné = token bez otázek)
 let ucetVyber = 'a@test.cz'; // co „vybere“ uživatel při prompt=select_account
 const disky = {};           // účet -> { soubory: {id: {...}} }
 let citac = 1;
@@ -20,6 +21,7 @@ http.createServer(async (req, res) => {
   const p = u.pathname;
   // --- test ovládání
   if (p === '/test/ucet') { ucetVyber = u.query.u; return json(res, 200, { ok: 1 }); }
+  if (p === '/test/tiche') { ticheChyba = u.query.chyba || ''; return json(res, 200, { ok: 1 }); }
   if (p === '/test/expire') { tokeny = {}; return json(res, 200, { ok: 1 }); }
   if (p === '/test/stav') { const o = {}; for (const [k, d] of Object.entries(disky)) o[k] = Object.values(d.soubory).filter((f) => !f.trashed).map((f) => ({ name: f.name, version: f.version, size: f.data ? f.data.length : 0, parents: f.parents })); return json(res, 200, { disky: o, log }); }
   if (p === '/test/soubor') { const d = disk(u.query.u); const f = Object.values(d.soubory).find((x) => x.name === 'PassSAFE.kdbx'); if (!f) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'application/octet-stream' }); return res.end(f.data); }
@@ -27,6 +29,11 @@ http.createServer(async (req, res) => {
   if (p === '/gauth') {
     const q = u.query;
     if (!q.client_id || q.response_type !== 'token' || q.scope !== SCOPE) { res.writeHead(400); return res.end('bad auth request ' + JSON.stringify(q)); }
+    if (q.prompt === 'none' && ticheChyba) {
+      log.push('auth none ' + ticheChyba);
+      res.writeHead(302, { Location: q.redirect_uri + '#' + new URLSearchParams({ error: ticheChyba, state: q.state }).toString() });
+      return res.end();
+    }
     const ucet = q.prompt === 'select_account' ? ucetVyber : (q.login_hint || ucetVyber);
     const tok = 'tok-' + (citac++) + '-' + ucet;
     tokeny[tok] = ucet;

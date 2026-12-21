@@ -478,6 +478,7 @@ window.PS_JAZYKY.en = {
  "Heslo trezoru z Disku": "Password of the vault on Drive",
  "Zadej hlavní heslo trezoru, který je na Google Disku.": "Enter the master password of the vault on Google Drive.",
  "Klepni pro připojení Google Disku": "Tap to connect Google Drive",
+ "Připojuji Google Disk…": "Connecting Google Drive…",
  "Nejdřív je potřeba se přihlásit ke Googlu": "Sign in to Google first",
  "Synchronizuji s Google Diskem…": "Syncing with Google Drive…",
  "záloha na Disk": "backup to Drive",

@@ -121,6 +121,22 @@ function prihlasGoogle(o) {
   return pr.finally(() => setTimeout(() => { S.venku = Math.max(0, S.venku - 1); }, 1500));
 }
 
+// Web: přihlášení Google platí jen hodinu. Když brzy vyprší (nebo už vypršelo), obnoví se samo při
+// nejbližším klepnutí v aplikaci – okno se otevře a bez otázek hned zavře (u známého účtu).
+let posledniObnova = 0;
+function obnovGoogleSamo(e) {
+  if (window.PS_Nativ || !syncZapnuto() || !S.sync.ucet || !maClientId()) return;
+  if (Disk.prihlasuje() || Disk.tokenTed(10 * 60000) || Date.now() - posledniObnova < 2 * 60000) return;
+  const t = e.target;
+  if (e.type === 'click' && t && t.closest && t.closest('input, textarea, select, label')) return; // nerušit psaní
+  posledniObnova = Date.now();
+  prihlasGoogle({ hint: S.sync.ucet, tichy: true }).then(() => {
+    if (S.trezor && S.syncStav && S.syncStav.st === 'prihlasit') synchronizuj().catch(() => {});
+  }).catch(() => {});
+}
+document.addEventListener('click', obnovGoogleSamo, true);
+document.addEventListener('submit', obnovGoogleSamo, true);
+
 // když chybí ID klienta, nejdřív se na něj zeptá; pokračování spustí kliknutím na tlačítko v dialogu
 function sClientId(pokracuj) {
   if (maClientId()) return pokracuj();
@@ -262,6 +278,7 @@ function synchronizuj(o) {
   const tento = (async () => {
     const b = backend();
     if (!b || !S.trezor) return;
+    if (Disk.prihlasuje()) { stavSync('bezi', L('Připojuji Google Disk…')); await Disk.cekej(); }
     if (!(await Disk.maToken())) {
       stavSync('prihlasit', L('Klepni pro připojení Google Disku'));
       if (o.rucne) toast(L('Nejdřív je potřeba se přihlásit ke Googlu'), 'chyba');
@@ -354,8 +371,8 @@ function klikSync(e) {
   if (potrebaPrihlasit) {
     if (!maClientId()) { hotovo(); return sClientId(klikSync); }
     // stav „přihlásit“ = Google token odmítl; na webu musí přihlašovací okno vzniknout přímo z kliknutí
-    if ((S.syncStav && S.syncStav.st === 'prihlasit') || (!window.PS_Nativ && !Disk.tokenTed())) cesta = prihlasGoogle({ hint: S.sync.ucet });
-    else cesta = Disk.maToken().then((ma) => ma ? null : prihlasGoogle({ hint: S.sync.ucet }));
+    if ((S.syncStav && S.syncStav.st === 'prihlasit') || (!window.PS_Nativ && !Disk.tokenTed())) cesta = prihlasGoogle({ hint: S.sync.ucet, tichy: true });
+    else cesta = Disk.maToken().then((ma) => ma ? null : prihlasGoogle({ hint: S.sync.ucet, tichy: true }));
   } else cesta = Promise.resolve();
   cesta.then(async () => {
     // když už synchronizace běží (třeba sama po odemčení), počká se na ni (nejdéle 20 s) a pak proběhne ruční

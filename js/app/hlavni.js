@@ -15,12 +15,12 @@ function spustTrezor() {
   if (syncZapnuto()) synchronizujPoOdemceni();
 }
 
-// Po odemčení se hned synchronizuje. Když na webu vypršelo přihlášení Google (platí hodinu) a odemčení
-// bylo před chvílí kliknutím, otevře se přihlášení rovnou (Google ho u známého účtu sám potvrdí).
+// Po odemčení se hned synchronizuje. Přihlášení Google (platí hodinu) se na webu obnoví už při klepnutí
+// na Odemknout (obnovGoogleSamo); synchronizace na ně počká.
 async function synchronizujPoOdemceni() {
   const aktivni = !!(navigator.userActivation && navigator.userActivation.isActive);
-  if (!window.PS_Nativ && aktivni && maClientId() && !(await Disk.maToken())) {
-    try { await prihlasGoogle({ hint: S.sync.ucet }); } catch (e) { /* zůstane „Klepni pro připojení“ */ }
+  if (!window.PS_Nativ && !Disk.prihlasuje() && aktivni && maClientId() && !(await Disk.maToken())) {
+    try { await prihlasGoogle({ hint: S.sync.ucet, tichy: true }); } catch (e) { /* zůstane „Klepni pro připojení“ */ }
   }
   if (S.trezor) synchronizuj().catch(() => {});
 }
