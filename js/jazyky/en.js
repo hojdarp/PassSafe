@@ -641,4 +641,11 @@ window.PS_JAZYKY.en = {
   "Přidat soubor": "Add file",
   "Soubor do 1 MB (např. klíč, certifikát). Uloží se zašifrovaně v trezoru.": "File up to 1 MB (e.g. a key or certificate). Stored encrypted in the vault.",
   "Otevřít v novém okně": "Open in new window",
+  "Propojené položky ({0})": "Linked items ({0})",
+  "Propojené položky": "Linked items",
+  "Propojit položku": "Link item",
+  "Zrušit propojení": "Unlink",
+  "Hledat položku…": "Search items…",
+  "Nic nenalezeno": "Nothing found",
+  "Např. jiný přístup ke stejnému webu nebo aplikaci. Propojení se ukáže u obou položek.": "E.g. another login for the same website or app. The link shows on both items.",
 };

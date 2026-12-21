@@ -151,6 +151,53 @@ function prilohyEditor(seznam) {
     h('div', { class: 'drobne stred' }, L('Soubor do 1 MB (např. klíč, certifikát). Uloží se zašifrovaně v trezoru.')));
 }
 
+// ---------------- propojené položky (UUID v poli PassSAFE.Propojení, zobrazují se na obou stranách)
+function propojeneId(p) {
+  const ven = (p.odkazy || []).filter((x) => x !== p.id);
+  const dovnitr = S.trezor.polozky(false).filter((q) => q.id !== p.id && (q.odkazy || []).includes(p.id)).map((q) => q.id);
+  return Array.from(new Set(ven.concat(dovnitr)));
+}
+function radekPropojeni(q, akce) {
+  return h('div', { class: 'propojeni' }, avatarPolozky(q),
+    h('span', { class: 'polozka-text' }, h('span', { class: 'polozka-nazev' }, q.title || L('Bez názvu')), h('span', { class: 'polozka-pod' }, podtitul(q) || L(Kat.def(q.type).nazev))),
+    akce);
+}
+function propojeniDetailEl(p) {
+  const pol = propojeneId(p).map((id) => S.trezor.polozka(id)).filter(Boolean);
+  if (!pol.length) return null;
+  return h('div', { class: 'pole propojene' },
+    h('div', { class: 'pole-label' }, L('Propojené položky ({0})', pol.length)),
+    pol.map((q) => h('button', { class: 'propojeni-tl', onclick: () => { S.vybrana = q.id; vykresli(); } },
+      radekPropojeni(q, h('span', { class: 'propojeni-sipka' }, ik('next', 18))))));
+}
+function vyberPolozku(vynech) {
+  return new Promise((ok) => {
+    const vse = S.trezor.polozky(false).filter((q) => !vynech.includes(q.id)).sort((a, b) => a.title.localeCompare(b.title, 'cs'));
+    const seznam = h('div', { class: 'propojeni-vyber' });
+    const hledej = h('input', { class: 'inp', type: 'search', placeholder: L('Hledat položku…'), autocomplete: 'off', oninput: () => kresli() });
+    const kresli = () => {
+      const t = hledej.value.trim().toLowerCase();
+      const v = vse.filter((q) => !t || (q.title + ' ' + (podtitul(q) || '')).toLowerCase().includes(t)).slice(0, 50);
+      seznam.replaceChildren(...(v.length ? v.map((q) => h('button', { type: 'button', class: 'propojeni-tl', onclick: () => { d.close(); ok(q.id); } }, radekPropojeni(q, null)))
+        : [h('p', { class: 'prazdno' }, L('Nic nenalezeno'))]));
+    };
+    const d = dialog(h('div', { class: 'dlg-telo' }, h('h2', null, L('Propojit položku')), hledej, seznam,
+      h('div', { class: 'akce' }, h('button', { class: 'btn', onclick: () => { d.close(); ok(null); } }, L('Zrušit')))));
+    d.addEventListener('close', () => ok(null));
+    kresli(); hledej.focus();
+  });
+}
+function propojeniEditor(p, odkazy) {
+  const box = h('div', { class: 'propojeni-seznam' });
+  const kresli = () => box.replaceChildren(...odkazy.map((id) => S.trezor.polozka(id)).filter(Boolean).map((q) => radekPropojeni(q,
+    h('button', { type: 'button', class: 'btn ikonove', 'aria-label': L('Zrušit propojení'), title: L('Zrušit propojení'), onclick: () => { odkazy.splice(odkazy.indexOf(q.id), 1); kresli(); } }, ik('close', 18)))));
+  kresli();
+  return h('div', { class: 'f-pole' }, h('div', { class: 'f-label' }, L('Propojené položky')), box,
+    h('div', { class: 'akce vlevo' },
+      h('button', { type: 'button', class: 'btn male', onclick: async () => { const id = await vyberPolozku(odkazy.concat(p.id ? [p.id] : [])); if (id) { odkazy.push(id); kresli(); } } }, ik('link', 16), L('Propojit položku'))),
+    h('div', { class: 'drobne stred' }, L('Např. jiný přístup ke stejnému webu nebo aplikaci. Propojení se ukáže u obou položek.')));
+}
+
 function detailPolozky(id) {
   const p = S.trezor.polozka(id);
   if (!p) { S.vybrana = null; return prazdnyDetail(1); }
@@ -170,6 +217,7 @@ function detailPolozky(id) {
       p.custom.filter((c) => c.name === 'otp').map((c) => radekTotp(c.value)),
       p.custom.map((c) => radekPole(c.name === 'otp' ? L('2FA – tajný klíč') : c.name, c.value, { skryte: c.hidden, mono: c.hidden, vice: c.value.includes('\n') })),
       radekPole(p.type === 'note' ? L('Text poznámky') : L('Poznámka'), p.notes, { vice: true }),
+      propojeniDetailEl(p),
       prilohyDetailEl(p),
       p.tags.length ? h('div', { class: 'pole' }, h('div', { class: 'pole-label' }, L('Štítky')),
         h('div', { class: 'cipy' }, p.tags.map((t) => h('button', { class: 'cip stitek', onclick: () => { S.filtr.stitek = t; S.vybrana = null; vykresli(); } }, '#' + t)))) : null,
@@ -274,6 +322,8 @@ function editor(puvodni) {
   };
   p.custom.forEach(pridejVlastni);
   const prilohy = (p.prilohy || []).map((x) => Object.assign({}, x));
+  // propojení: vlastní odkazy + položky, které odkazují sem (při uložení se sjednotí do této položky)
+  const odkazy = p.id ? propojeneId(p) : (p.odkazy || []).slice();
   const chyba = h('p', { class: 'chyba-txt' });
   const nadpis = h('h2', null, p.id ? L('Upravit položku') : L('Nová položka'));
 
@@ -306,6 +356,7 @@ function editor(puvodni) {
       const jmena = p.custom.map((c) => c.name);
       if (new Set(jmena).size !== jmena.length) { chyba.textContent = L('Vlastní pole musí mít různé názvy.'); return; }
       delete p.prilohy;
+      p.odkazy = odkazy.slice();
       const id = S.trezor.ulozPolozku(p);
       await S.trezor.nastavPrilohy(id, prilohy);
       S.vybrana = id;
@@ -325,6 +376,7 @@ function editor(puvodni) {
     h('div', { class: 'akce vlevo' },
       h('button', { type: 'button', class: 'btn male', onclick: () => pridejVlastni({ name: '', value: '', hidden: false }) }, ik('plus', 16), L('Přidat pole')),
       h('button', { type: 'button', class: 'btn male', onclick: () => { if (!Array.from(vlastni.children).some((r) => r._data().name === 'otp')) pridejVlastni({ name: 'otp', value: '', hidden: true }); } }, ik('key', 16), L('Přidat 2FA klíč')))),
+  propojeniEditor(p, odkazy),
   prilohyEditor(prilohy),
   h('div', { class: 'f-pole' }, h('label', { for: 'f-tags' }, L('Štítky (oddělené čárkou)')), stitky, stitkyList),
   h('label', { class: 'check' }, fav, L(' Oblíbená položka')),

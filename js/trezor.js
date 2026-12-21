@@ -20,6 +20,7 @@
   const KDF = { memory: 64 * 1024 * 1024, iterations: 3, parallelism: 2 };
   const META_TYP = 'PassSAFE.Typ';
   const META_FAV = 'PassSAFE.Oblíbené';
+  const META_ODKAZY = 'PassSAFE.Propojení';
   const META_KAT = 'PassSAFE.kategorie';
 
   const PV = (s) => K.ProtectedValue.fromString(s == null ? '' : String(s));
@@ -318,6 +319,8 @@
       modified: e.times.lastModTime || 0,
       historyCount: e.history.length,
       // přílohy (nativní KDBX binaries): jen název a velikost, data se čtou až při stažení
+      // propojené položky (UUID odkazovaných položek)
+      odkazy: txt(e.fields.get(META_ODKAZY)).split(',').filter(Boolean),
       prilohy: Array.from(e.binaries, ([name, b]) => ({ name, size: binBajty(b).byteLength, zdroj: e.uuid.id }))
     };
   }
@@ -359,6 +362,7 @@
     }
     pole.set(META_TYP, p.type);
     if (p.fav) pole.set(META_FAV, '1');
+    if (p.odkazy && p.odkazy.length) pole.set(META_ODKAZY, p.odkazy.join(','));
     e.fields = pole;
     e.tags = Array.from(new Set((p.tags || []).map((t) => t.trim()).filter(Boolean)));
   }
