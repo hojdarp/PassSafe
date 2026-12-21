@@ -359,6 +359,10 @@ function editor(puvodni) {
       p.odkazy = odkazy.slice();
       const id = S.trezor.ulozPolozku(p);
       await S.trezor.nastavPrilohy(id, prilohy);
+      // zrušené propojení odebrat i z položek, které odkazovaly sem
+      for (const q of S.trezor.polozky(false)) {
+        if (q.id !== id && (q.odkazy || []).includes(id) && !odkazy.includes(q.id)) { q.odkazy = q.odkazy.filter((x) => x !== id); S.trezor.ulozPolozku(q); }
+      }
       S.vybrana = id;
       dlg.close();
       S.sekce = 'trezor';
