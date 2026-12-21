@@ -105,6 +105,48 @@ function historieHeselEl(p) {
       } }, L('Vrátit')))));
 }
 
+// ---------------- přílohy (nativní KDBX binaries, max 1 MB na soubor)
+const PRILOHA_MAX = 1024 * 1024;
+function velikost(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toLocaleString(PS_Jazyk.locale, { maximumFractionDigits: 1 }) + ' kB';
+  return (n / 1048576).toLocaleString(PS_Jazyk.locale, { maximumFractionDigits: 1 }) + ' MB';
+}
+function prilohyDetailEl(p) {
+  if (!p.prilohy || !p.prilohy.length) return null;
+  return h('div', { class: 'pole prilohy' },
+    h('div', { class: 'pole-label' }, L('Přílohy ({0})', p.prilohy.length)),
+    p.prilohy.map((x) => h('div', { class: 'priloha' },
+      h('span', { class: 'priloha-ik' }, ik('file', 18)),
+      h('span', { class: 'priloha-nazev' }, x.name, h('small', null, velikost(x.size))),
+      h('button', { class: 'btn male', 'aria-label': L('Stáhnout') + ' ' + x.name, onclick: () => {
+        const d = S.trezor.priloha(p.id, x.name);
+        if (!d) { toast(L('Příloha nenalezena'), 'chyba'); return; }
+        stahni(d, x.name); toast(L('Příloha se stahuje (nešifrovaně)'), 'info');
+      } }, ik('download', 16), L('Stáhnout')))));
+}
+function prilohyEditor(seznam) {
+  const box = h('div', { class: 'prilohy-seznam' });
+  const vyber = h('input', { type: 'file', multiple: true, hidden: true, onchange: async () => {
+    for (const f of Array.from(vyber.files)) {
+      if (f.size > PRILOHA_MAX) { toast(L('„{0}“ je větší než 1 MB, nelze přiložit.', f.name), 'chyba'); continue; }
+      let name = f.name, i = 2;
+      while (seznam.some((x) => x.name === name)) name = f.name.replace(/(\.[^.]*)?$/, ` (${i++})$1`);
+      seznam.push({ name, size: f.size, data: new Uint8Array(await f.arrayBuffer()) });
+    }
+    vyber.value = ''; kresli();
+  } });
+  const kresli = () => box.replaceChildren(...seznam.map((x, i) => h('div', { class: 'priloha' },
+    h('span', { class: 'priloha-ik' }, ik('file', 18)),
+    h('span', { class: 'priloha-nazev' }, x.name, h('small', null, velikost(x.size))),
+    h('button', { type: 'button', class: 'btn ikonove', 'aria-label': L('Odebrat přílohu'), title: L('Odebrat přílohu'), onclick: () => { seznam.splice(i, 1); kresli(); } }, ik('close', 18)))));
+  kresli();
+  return h('div', { class: 'f-pole' }, h('div', { class: 'f-label' }, L('Přílohy')), box, vyber,
+    h('div', { class: 'akce vlevo' },
+      h('button', { type: 'button', class: 'btn male', onclick: () => vyber.click() }, ik('attach', 16), L('Přidat soubor'))),
+    h('div', { class: 'drobne stred' }, L('Soubor do 1 MB (např. klíč, certifikát). Uloží se zašifrovaně v trezoru.')));
+}
+
 function detailPolozky(id) {
   const p = S.trezor.polozka(id);
   if (!p) { S.vybrana = null; return prazdnyDetail(1); }
@@ -124,6 +166,7 @@ function detailPolozky(id) {
       p.custom.filter((c) => c.name === 'otp').map((c) => radekTotp(c.value)),
       p.custom.map((c) => radekPole(c.name === 'otp' ? L('2FA – tajný klíč') : c.name, c.value, { skryte: c.hidden, mono: c.hidden, vice: c.value.includes('\n') })),
       radekPole(p.type === 'note' ? L('Text poznámky') : L('Poznámka'), p.notes, { vice: true }),
+      prilohyDetailEl(p),
       p.tags.length ? h('div', { class: 'pole' }, h('div', { class: 'pole-label' }, L('Štítky')),
         h('div', { class: 'cipy' }, p.tags.map((t) => h('button', { class: 'cip stitek', onclick: () => { S.filtr.stitek = t; S.vybrana = null; vykresli(); } }, '#' + t)))) : null,
       historieHeselEl(p)),
@@ -226,6 +269,7 @@ function editor(puvodni) {
     vlastni.append(radek);
   };
   p.custom.forEach(pridejVlastni);
+  const prilohy = (p.prilohy || []).map((x) => Object.assign({}, x));
   const chyba = h('p', { class: 'chyba-txt' });
   const nadpis = h('h2', null, p.id ? L('Upravit položku') : L('Nová položka'));
 
@@ -257,7 +301,9 @@ function editor(puvodni) {
       p.custom = Array.from(vlastni.children, (r) => r._data()).filter((c) => c.name);
       const jmena = p.custom.map((c) => c.name);
       if (new Set(jmena).size !== jmena.length) { chyba.textContent = L('Vlastní pole musí mít různé názvy.'); return; }
+      delete p.prilohy;
       const id = S.trezor.ulozPolozku(p);
+      await S.trezor.nastavPrilohy(id, prilohy);
       S.vybrana = id;
       dlg.close();
       S.sekce = 'trezor';
@@ -275,6 +321,7 @@ function editor(puvodni) {
     h('div', { class: 'akce vlevo' },
       h('button', { type: 'button', class: 'btn male', onclick: () => pridejVlastni({ name: '', value: '', hidden: false }) }, ik('plus', 16), L('Přidat pole')),
       h('button', { type: 'button', class: 'btn male', onclick: () => { if (!Array.from(vlastni.children).some((r) => r._data().name === 'otp')) pridejVlastni({ name: 'otp', value: '', hidden: true }); } }, ik('key', 16), L('Přidat 2FA klíč')))),
+  prilohyEditor(prilohy),
   h('div', { class: 'f-pole' }, h('label', { for: 'f-tags' }, L('Štítky (oddělené čárkou)')), stitky, stitkyList),
   h('label', { class: 'check' }, fav, L(' Oblíbená položka')),
   chyba,

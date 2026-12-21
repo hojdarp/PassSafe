@@ -632,4 +632,12 @@ window.PS_JAZYKY.en = {
   "Synchronizace čeká": "Sync pending",
   "Problém se synchronizací nebo stará data": "Sync problem or outdated data",
   "Synchronizováno": "Synced",
+  "Přílohy ({0})": "Attachments ({0})",
+  "Přílohy": "Attachments",
+  "Příloha nenalezena": "Attachment not found",
+  "Příloha se stahuje (nešifrovaně)": "Downloading attachment (unencrypted)",
+  "„{0}“ je větší než 1 MB, nelze přiložit.": "“{0}” is larger than 1 MB and can’t be attached.",
+  "Odebrat přílohu": "Remove attachment",
+  "Přidat soubor": "Add file",
+  "Soubor do 1 MB (např. klíč, certifikát). Uloží se zašifrovaně v trezoru.": "File up to 1 MB (e.g. a key or certificate). Stored encrypted in the vault.",
 };
