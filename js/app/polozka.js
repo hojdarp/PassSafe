@@ -7,13 +7,17 @@ function radekPole(label, hodnota, o) {
   o = o || {};
   if (!hodnota) return null;
   const skryte = !!o.skryte;
-  const val = h(o.vice ? 'pre' : 'span', { class: 'pole-hodnota' + (skryte ? ' skryte' : '') + (o.mono ? ' mono' : '') }, skryte ? '••••••••••' : hodnota);
+  const adresa = o.url ? (/^[a-z]+:\/\//i.test(hodnota) ? hodnota : 'https://' + hodnota) : null;
+  // webová adresa je sama odkazem, otevře se v novém okně
+  const val = adresa && !skryte
+    ? h('a', { class: 'pole-hodnota odkaz', href: adresa, target: '_blank', rel: 'noopener noreferrer', title: L('Otevřít v novém okně') }, hodnota)
+    : h(o.vice ? 'pre' : 'span', { class: 'pole-hodnota' + (skryte ? ' skryte' : '') + (o.mono ? ' mono' : '') }, skryte ? '••••••••••' : hodnota);
   let odkryto = false;
   const oko = skryte ? h('button', {
     class: 'btn ikonove', 'aria-label': L('Zobrazit ') + label, title: L('Zobrazit / skrýt'),
     onclick: () => { odkryto = !odkryto; val.textContent = odkryto ? hodnota : '••••••••••'; val.classList.toggle('skryte', !odkryto); }
   }, ik('eye')) : null;
-  const odkaz = o.url ? h('a', { class: 'btn ikonove', href: /^[a-z]+:\/\//i.test(hodnota) ? hodnota : 'https://' + hodnota, target: '_blank', rel: 'noopener noreferrer', 'aria-label': L('Otevřít'), title: L('Otevřít') }, ik('open')) : null;
+  const odkaz = o.url ? h('a', { class: 'btn ikonove', href: adresa, target: '_blank', rel: 'noopener noreferrer', 'aria-label': L('Otevřít'), title: L('Otevřít') }, ik('open')) : null;
   return h('div', { class: 'pole' },
     h('div', { class: 'pole-label' }, label),
     h('div', { class: 'pole-radek' }, val,

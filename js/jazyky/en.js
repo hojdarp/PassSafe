@@ -640,4 +640,5 @@ window.PS_JAZYKY.en = {
   "Odebrat přílohu": "Remove attachment",
   "Přidat soubor": "Add file",
   "Soubor do 1 MB (např. klíč, certifikát). Uloží se zašifrovaně v trezoru.": "File up to 1 MB (e.g. a key or certificate). Stored encrypted in the vault.",
+  "Otevřít v novém okně": "Open in new window",
 };

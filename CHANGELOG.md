@@ -2,6 +2,9 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.6 (21. 12. 2026)
+- Přílohy u položek: v editoru „Přidat soubor“ (do 1 MB, např. klíč nebo certifikát), soubor se uloží zašifrovaně přímo v trezoru (KDBX, kompatibilní s KeePass). V detailu „Stáhnout“ vrátí přesně stejný soubor se stejným jménem a příponou.
+
 ## 2.7.5 (19. 12. 2026)
 - Tlačítko Generovat je pod polem hesla přes celou šířku, pole hesla má celý řádek.
 
