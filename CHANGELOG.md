@@ -2,6 +2,10 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.12 (22. 12. 2026)
+- Mobilní aplikace: přihlášení ke Google Disku (platí hodinu) se obnoví samo po odemčení, po návratu do aplikace a chvíli před vypršením. Dřív čekalo na klepnutí na štít synchronizace, a proto se změny z webu do mobilu nedostaly.
+- Synchronizace po spuštění i po každé změně dat si vypršelé přihlášení obnoví sama (mobil i web), teprve když to nejde, ukáže „Klepni pro připojení“.
+
 ## 2.7.11 (22. 12. 2026)
 - Web: Google Disk se připojí hned po odemčení i bez klepnutí (např. po odemčení otiskem nebo po obnovení stránky), při návratu do okna a chvíli před vypršením přihlášení. Prohlížeč to dovolí, když má PassSAFE povolená vyskakovací okna. Jinak se Disk připojí při prvním klepnutí v aplikaci a PassSAFE jednou ukáže tip, jak okna povolit.
 

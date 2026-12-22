@@ -144,7 +144,8 @@ document.addEventListener('submit', (e) => { zablokovano = false; obnovGoogleSam
 // prohlížeč okno přihlášení pustí, jen když má PassSAFE povolená vyskakovací okna. Jinak se počká na klepnutí.
 let zablokovano = false, tipUkazan = false;
 async function obnovGoogleBezKliku(duvod) {
-  if (window.PS_Nativ || zablokovano || document.hidden || !S.trezor || !syncZapnuto() || !S.sync.ucet || !maClientId()) return false;
+  // mobilní aplikace: přihlášení přes účet v telefonu jde i bez klepnutí (u známého účtu bez otázek)
+  if (zablokovano || document.hidden || !S.trezor || !syncZapnuto() || !S.sync.ucet || !maClientId()) return false;
   if (Disk.prihlasuje() || Date.now() - posledniObnova < 60000) return false;
   if (await Disk.maToken() && Disk.tokenTed(5 * 60000)) return false;
   posledniObnova = Date.now();
@@ -320,6 +321,8 @@ function synchronizuj(o) {
     const b = backend();
     if (!b || !S.trezor) return;
     if (Disk.prihlasuje()) { stavSync('bezi', L('Připojuji Google Disk…')); await Disk.cekej(); }
+    // přihlášení vypršelo → zkusit ho obnovit samo (po spuštění i po každé změně), teprve pak „Klepni“
+    if (!(await Disk.maToken())) await obnovGoogleBezKliku('synchronizace');
     if (!(await Disk.maToken())) {
       Disk.zaznam('sync: chybí přihlášení');
       stavSync('prihlasit', L('Klepni pro připojení Google Disku'));
