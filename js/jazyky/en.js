@@ -649,4 +649,5 @@ window.PS_JAZYKY.en = {
   "Hledat položku…": "Search items…",
   "Nic nenalezeno": "Nothing found",
   "Např. jiný přístup ke stejnému webu nebo aplikaci. Propojení se ukáže u obou položek.": "E.g. another login for the same website or app. The link shows on both items.",
+  "Má propojené položky": "Has linked items",
 };

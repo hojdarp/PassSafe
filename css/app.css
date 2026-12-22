@@ -782,3 +782,7 @@ details[open] > summary::before { transform: rotate(90deg); }
 .propojeni-sipka { color: var(--text-2); display: grid; }
 .propojeni-seznam:empty { display: none; }
 .propojeni-vyber { max-height: 50vh; overflow: auto; margin-top: 10px; }
+
+/* značky v seznamu: propojení a přílohy */
+.polozka-znacky { margin-left: auto; flex: none; display: flex; align-items: center; gap: 6px; padding-left: 6px; }
+.polozka-znacky > span { display: grid; }

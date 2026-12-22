@@ -389,9 +389,13 @@ function naplnSeznam(ul, vysledky, celkem) {
     ul.append(h('li', { class: 'prazdno' }, celkem ? L('Nic nenalezeno.') : L('Trezor je zatím prázdný. Přidej první položku tlačítkem +.')));
     return;
   }
+  // položky s propojením (odkazují jinam nebo na ně odkazuje jiná položka)
+  const propojene = new Set();
+  for (const q of S.trezor.polozky(false)) for (const x of q.odkazy || []) { propojene.add(x); propojene.add(q.id); }
   for (const p of vysledky) {
     const def = Kat.def(p.type);
     const heslo = p.f.Password;
+    const pril = (p.prilohy || []).length, prop = propojene.has(p.id);
     const vyb = S.vyber && S.vyber.has(p.id);
     ul.append(h('li', { class: 'polozka' + (S.vybrana === p.id && !S.vyber ? ' vybrana' : '') + (vyb ? ' oznacena' : '') },
       S.vyber ? h('input', { type: 'checkbox', class: 'vyber-box', checked: vyb, 'aria-label': L('Vybrat ') + p.title, onchange: () => { prepniVyber(p.id); } }) : null,
@@ -399,7 +403,10 @@ function naplnSeznam(ul, vysledky, celkem) {
         avatarPolozky(p),
         h('span', { class: 'polozka-text' },
           h('span', { class: 'polozka-nazev' }, p.fav ? ik('star_fill', 14, 'hvezdicka') : null, p.title || L('Bez názvu')),
-          h('span', { class: 'polozka-pod' }, podtitul(p) || L(def.nazev)))),
+          h('span', { class: 'polozka-pod' }, podtitul(p) || L(def.nazev))),
+        prop || pril ? h('span', { class: 'polozka-znacky' },
+          prop ? h('span', { title: L('Má propojené položky'), 'aria-label': L('Má propojené položky') }, ik('link', 16)) : null,
+          pril ? h('span', { title: L('Přílohy ({0})', pril), 'aria-label': L('Přílohy ({0})', pril) }, ik('attach', 16)) : null) : null),
       heslo && smiKopirovatHesla() && !S.vyber ? h('button', { class: 'btn ikonove kopir', title: L('Kopírovat heslo'), 'aria-label': L('Kopírovat heslo ') + p.title, onclick: () => kopiruj(heslo, L('Heslo zkopírováno')) }, ik('copy')) : null));
   }
 }
