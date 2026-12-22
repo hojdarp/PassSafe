@@ -2,6 +2,9 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.9 (22. 12. 2026)
+- Seznam položek: vpravo u položky ikonka řetízku, když má propojené položky (i když na ni odkazuje jiná), a sponka, když má přílohu.
+
 ## 2.7.7 (21. 12. 2026)
 - Web: připojení ke Google Disku se obnovuje samo. Když přihlášení Google (platí hodinu) brzy vyprší, při nejbližším klepnutí v aplikaci (třeba na Odemknout) se krátce otevře okno a hned samo zavře, bez potvrzování. Jen když Google opravdu něco potřebuje (např. odhlášení z Googlu), pokračuje ve stejném okně běžné přihlášení.
 
