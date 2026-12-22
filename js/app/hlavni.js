@@ -264,9 +264,11 @@ function sekcePrehled(polozky) {
   const barva = a.skore >= 80 ? 'ok' : a.skore >= 50 ? 'warn' : 'danger';
   const dlazdice = (klic, n, txt, ikona) => h('button', { class: 'prehled-dlazdice' + (n ? ' je' : ''), disabled: !n, onclick: () => otevriFiltr(klic) },
     ik(ikona, 20), h('b', null, String(n)), h('span', null, txt));
+  const propojene = propojenePolozky();
   const radekPolozky = (p, pod) => h('button', { class: 'prehled-polozka', onclick: () => otevriPolozku(p) },
     avatarPolozky(p),
-    h('span', { class: 'polozka-text' }, h('span', { class: 'polozka-nazev' }, p.title || L('Bez názvu')), h('span', { class: 'polozka-pod' }, pod)));
+    h('span', { class: 'polozka-text' }, h('span', { class: 'polozka-nazev' }, p.title || L('Bez názvu')), h('span', { class: 'polozka-pod' }, pod)),
+    znackyPolozky(p, propojene));
 
   const obl = polozky.filter((p) => p.fav).sort((x, y) => x.title.localeCompare(y.title, 'cs')).slice(0, 6);
   const posledni = polozky.slice().sort((x, y) => y.modified - x.modified).slice(0, 5);
@@ -275,7 +277,7 @@ function sekcePrehled(polozky) {
   for (const k of a.konciKarty) upozorneni.push(h('li', null, ik('card', 16), k.p.title + (k.prosla ? L(' – karta už prošla') : L(' – karta brzy končí (') + k.p.f.Platnost + ')')));
   if (a.unik.size) upozorneni.push(h('li', null, ik('alert', 16), pocetText(a.unik.size) + L(' s heslem nalezeným v únicích dat – změň je')));
   if (a.stare.size) upozorneni.push(h('li', null, ik('history', 16), pocetText(a.stare.size) + L(' s heslem starším než rok')));
-  if (syncZapnuto() && S.sync.spinavy) upozorneni.push(h('li', null, ik('cloud', 16), L('Změny čekají na odeslání na Google Disk')));
+  if (syncZapnuto() && S.sync.spinavy) upozorneni.push(h('li', { 'data-cekaji': '1' }, ik('cloud', 16), L('Změny čekají na odeslání na Google Disk')));
   if (!syncZapnuto()) upozorneni.push(h('li', null, ik('cloud', 16), L('Trezor se nesynchronizuje s Google Diskem')));
 
   const bannerDisk = bannerSync(polozky.length);
@@ -389,13 +391,10 @@ function naplnSeznam(ul, vysledky, celkem) {
     ul.append(h('li', { class: 'prazdno' }, celkem ? L('Nic nenalezeno.') : L('Trezor je zatím prázdný. Přidej první položku tlačítkem +.')));
     return;
   }
-  // položky s propojením (odkazují jinam nebo na ně odkazuje jiná položka)
-  const propojene = new Set();
-  for (const q of S.trezor.polozky(false)) for (const x of q.odkazy || []) { propojene.add(x); propojene.add(q.id); }
+  const propojene = propojenePolozky();
   for (const p of vysledky) {
     const def = Kat.def(p.type);
     const heslo = p.f.Password;
-    const pril = (p.prilohy || []).length, prop = propojene.has(p.id);
     const vyb = S.vyber && S.vyber.has(p.id);
     ul.append(h('li', { class: 'polozka' + (S.vybrana === p.id && !S.vyber ? ' vybrana' : '') + (vyb ? ' oznacena' : '') },
       S.vyber ? h('input', { type: 'checkbox', class: 'vyber-box', checked: vyb, 'aria-label': L('Vybrat ') + p.title, onchange: () => { prepniVyber(p.id); } }) : null,
@@ -404,11 +403,24 @@ function naplnSeznam(ul, vysledky, celkem) {
         h('span', { class: 'polozka-text' },
           h('span', { class: 'polozka-nazev' }, p.fav ? ik('star_fill', 14, 'hvezdicka') : null, p.title || L('Bez názvu')),
           h('span', { class: 'polozka-pod' }, podtitul(p) || L(def.nazev))),
-        prop || pril ? h('span', { class: 'polozka-znacky' },
-          prop ? h('span', { title: L('Má propojené položky'), 'aria-label': L('Má propojené položky') }, ik('link', 16)) : null,
-          pril ? h('span', { title: L('Přílohy ({0})', pril), 'aria-label': L('Přílohy ({0})', pril) }, ik('attach', 16)) : null) : null),
+        znackyPolozky(p, propojene)),
       heslo && smiKopirovatHesla() && !S.vyber ? h('button', { class: 'btn ikonove kopir', title: L('Kopírovat heslo'), 'aria-label': L('Kopírovat heslo ') + p.title, onclick: () => kopiruj(heslo, L('Heslo zkopírováno')) }, ik('copy')) : null));
   }
+}
+
+// položky s propojením (odkazují jinam nebo na ně odkazuje jiná položka)
+function propojenePolozky() {
+  const propojene = new Set();
+  for (const q of S.trezor.polozky(false)) for (const x of q.odkazy || []) { propojene.add(x); propojene.add(q.id); }
+  return propojene;
+}
+// ikonky vpravo u položky (seznam i Přehled): propojení a přílohy
+function znackyPolozky(p, propojene) {
+  const pril = (p.prilohy || []).length, prop = propojene.has(p.id);
+  if (!prop && !pril) return null;
+  return h('span', { class: 'polozka-znacky' },
+    prop ? h('span', { title: L('Má propojené položky'), 'aria-label': L('Má propojené položky') }, ik('link', 16)) : null,
+    pril ? h('span', { title: L('Přílohy ({0})', pril), 'aria-label': L('Přílohy ({0})', pril) }, ik('attach', 16)) : null);
 }
 
 // ---- hromadné úpravy

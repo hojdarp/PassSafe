@@ -206,6 +206,11 @@ function stavSync(st, text) {
   });
   const k = $('#disk-stav');
   if (k) k.textContent = popisSync();
+  // Přehled: po odeslání změn zmizí i upozornění „Změny čekají na odeslání“
+  if (!S.sync.spinavy) document.querySelectorAll('.prehled-upozorneni li[data-cekaji]').forEach((li) => {
+    const ul = li.parentNode; li.remove();
+    if (ul && !ul.children.length) ul.replaceWith(h('p', { class: 'drobne' }, L('Vše v pořádku, nic nevyžaduje pozornost.')));
+  });
   obnovStit();
 }
 
