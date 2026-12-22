@@ -365,6 +365,16 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   st = await stav();
   ok(st.log.some((l) => l === 'auth none consent_required'), 'nejdřív zkoušeno tiše');
   await fetch(URL0 + 'test/tiche');
+  // přihlášení obnovené v jiném okně (sdílený token) → po návratu do okna se synchronizuje samo
+  const ulozenyToken = await p.evaluate(() => window.PS_Uloziste.hodnota('gtoken'));
+  await p.evaluate(() => window.PS_Disk.odhlas());
+  await p.evaluate(() => synchronizuj()); s = await cekejSync(p);
+  ok(s.st === 'prihlasit', 'bez tokenu stav připojit');
+  await p.evaluate((t) => window.PS_Uloziste.nastavHodnotu('gtoken', t), ulozenyToken);
+  await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await p.waitForFunction(() => window.PS_App.S.syncStav.st === 'ok', null, { timeout: 10000 }).catch(() => {});
+  ok((await p.evaluate(() => window.PS_App.S.syncStav.st)) === 'ok', 'token z jiného okna převzat a synchronizováno ' + JSON.stringify(await p.evaluate(async () => [window.PS_App.S.syncStav, document.hidden, !!(await window.PS_Uloziste.hodnota('gtoken')), (await window.PS_Uloziste.hodnota('synclog')).slice(-4)])));
+  ok((await p.evaluate(() => window.PS_Uloziste.hodnota('synclog'))).some((x) => x.includes('sync OK')), 'záznam synchronizace se ukládá');
   // ruční synchronizace během běžící funguje napoprvé
   await p.evaluate(() => { window.synchronizuj && window.synchronizuj(); });
   await p.click('.bocni-pata .sync-btn'); await p.waitForTimeout(300); s = await cekejSync(p);

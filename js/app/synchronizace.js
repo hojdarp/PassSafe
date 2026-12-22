@@ -126,16 +126,26 @@ function prihlasGoogle(o) {
 let posledniObnova = 0;
 function obnovGoogleSamo(e) {
   if (window.PS_Nativ || !syncZapnuto() || !S.sync.ucet || !maClientId()) return;
-  if (Disk.prihlasuje() || Disk.tokenTed(10 * 60000) || Date.now() - posledniObnova < 2 * 60000) return;
+  const odpojeno = !!(S.syncStav && S.syncStav.st === 'prihlasit');
+  if (Disk.prihlasuje() || (Disk.tokenTed(10 * 60000) && !odpojeno) || Date.now() - posledniObnova < 60000) return;
   const t = e.target;
   if (e.type === 'click' && t && t.closest && t.closest('input, textarea, select, label')) return; // nerušit psaní
   posledniObnova = Date.now();
-  prihlasGoogle({ hint: S.sync.ucet, tichy: true }).then(() => {
-    if (S.trezor && S.syncStav && S.syncStav.st === 'prihlasit') synchronizuj().catch(() => {});
-  }).catch(() => {});
+  prihlasGoogle({ hint: S.sync.ucet, tichy: true }).then(syncPoPrihlaseni).catch(() => {});
+}
+// po získání přihlášení hned dohnat, co čeká (stav „připojit“ nebo neuložené změny)
+function syncPoPrihlaseni() {
+  if (S.trezor && syncZapnuto() && ((S.syncStav && S.syncStav.st === 'prihlasit') || S.sync.spinavy)) synchronizuj().catch(() => {});
 }
 document.addEventListener('click', obnovGoogleSamo, true);
 document.addEventListener('submit', obnovGoogleSamo, true);
+// návrat do okna: přihlášení mohlo obnovit jiné okno PassSAFE (token je sdílený) → dohnat synchronizaci
+async function poNavratu() {
+  if (document.hidden || !S.trezor || !syncZapnuto() || !S.syncStav || S.syncStav.st !== 'prihlasit') return;
+  if (await Disk.maToken()) synchronizuj().catch(() => {});
+}
+window.addEventListener('focus', poNavratu);
+document.addEventListener('visibilitychange', poNavratu);
 
 // když chybí ID klienta, nejdřív se na něj zeptá; pokračování spustí kliknutím na tlačítko v dialogu
 function sClientId(pokracuj) {
@@ -275,11 +285,14 @@ function synchronizuj(o) {
   if (syncBezi && syncTrezor === S.trezor) return syncBezi;
   syncZacatek = Date.now();
   syncTrezor = S.trezor;
-  const tento = (async () => {
+  // syncBezi se uvolní vždy, i když synchronizace skončí hned na začátku (třeba bez přihlášení) –
+  // jinak by každá další synchronizace jen vrátila tuhle starou a nic by se nestalo
+  const tento = (async () => { await null; })().then(async () => {
     const b = backend();
     if (!b || !S.trezor) return;
     if (Disk.prihlasuje()) { stavSync('bezi', L('Připojuji Google Disk…')); await Disk.cekej(); }
     if (!(await Disk.maToken())) {
+      Disk.zaznam('sync: chybí přihlášení');
       stavSync('prihlasit', L('Klepni pro připojení Google Disku'));
       if (o.rucne) toast(L('Nejdřív je potřeba se přihlásit ke Googlu'), 'chyba');
       return;
@@ -336,10 +349,12 @@ function synchronizuj(o) {
       await U.oznacZalohu();
       if (S.trezor !== trezor) return;
       stavSync('ok', L('Synchronizováno ') + cas());
+      Disk.zaznam('sync OK');
       if (o.rucne) toast(L('Synchronizováno s Google Diskem'));
     } catch (e) {
       if (S.trezor !== trezor) return; // trezor se mezitím zamkl – stav patří nové relaci
       console.warn('sync', e);
+      Disk.zaznam('sync chyba: ' + e.message);
       if (e.message === 'PRIHLASENI') {
         stavSync('prihlasit', L('Klepni pro připojení Google Disku'));
         if (o.rucne) toast(textChybyGoogle(e), 'chyba');
@@ -351,10 +366,8 @@ function synchronizuj(o) {
       }[e.message] || (L('Chyba synchronizace: ') + e.message);
       stavSync(e.message === 'NEDOSTUPNE' ? 'offline' : 'chyba', txt);
       if (o.rucne) toast(txt, 'chyba');
-    } finally {
-      if (syncBezi === tento) syncBezi = null;
     }
-  })();
+  }).finally(() => { if (syncBezi === tento) syncBezi = null; });
   syncBezi = tento;
   return tento;
 }
