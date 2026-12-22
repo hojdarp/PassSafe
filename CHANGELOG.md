@@ -2,6 +2,9 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.11 (22. 12. 2026)
+- Web: Google Disk se připojí hned po odemčení i bez klepnutí (např. po odemčení otiskem nebo po obnovení stránky), při návratu do okna a chvíli před vypršením přihlášení. Prohlížeč to dovolí, když má PassSAFE povolená vyskakovací okna. Jinak se Disk připojí při prvním klepnutí v aplikaci a PassSAFE jednou ukáže tip, jak okna povolit.
+
 ## 2.7.10 (22. 12. 2026)
 - Přehled: u položek v Oblíbených a Naposledy upravených jsou vpravo stejné ikonky propojení a příloh jako v seznamu.
 - Přehled: upozornění „Změny čekají na odeslání na Google Disk“ zmizí hned po synchronizaci (dřív zůstalo, dokud se Přehled znovu neotevřel).

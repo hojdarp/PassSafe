@@ -137,12 +137,36 @@ function obnovGoogleSamo(e) {
 function syncPoPrihlaseni() {
   if (S.trezor && syncZapnuto() && ((S.syncStav && S.syncStav.st === 'prihlasit') || S.sync.spinavy)) synchronizuj().catch(() => {});
 }
-document.addEventListener('click', obnovGoogleSamo, true);
-document.addEventListener('submit', obnovGoogleSamo, true);
+document.addEventListener('click', (e) => { zablokovano = false; obnovGoogleSamo(e); }, true);
+document.addEventListener('submit', (e) => { zablokovano = false; obnovGoogleSamo(e); }, true);
+
+// Bez klepnutí (po odemčení otiskem nebo obnovením stránky, při návratu do okna, chvíli před vypršením):
+// prohlížeč okno přihlášení pustí, jen když má PassSAFE povolená vyskakovací okna. Jinak se počká na klepnutí.
+let zablokovano = false, tipUkazan = false;
+async function obnovGoogleBezKliku(duvod) {
+  if (window.PS_Nativ || zablokovano || document.hidden || !S.trezor || !syncZapnuto() || !S.sync.ucet || !maClientId()) return false;
+  if (Disk.prihlasuje() || Date.now() - posledniObnova < 60000) return false;
+  if (await Disk.maToken() && Disk.tokenTed(5 * 60000)) return false;
+  posledniObnova = Date.now();
+  Disk.zaznam('obnova bez klepnutí: ' + duvod);
+  try {
+    await prihlasGoogle({ hint: S.sync.ucet, tichy: true });
+    syncPoPrihlaseni();
+    return true;
+  } catch (e) {
+    if (e.message === 'OKNO_ZABLOKOVANO') {
+      zablokovano = true;
+      if (!tipUkazan) { tipUkazan = true; toast(L('Tip: povol pro PassSAFE vyskakovací okna a Google Disk se bude připojovat úplně sám'), 'info'); }
+    }
+    return false;
+  }
+}
+setInterval(() => { obnovGoogleBezKliku('před vypršením'); }, 60000);
 // návrat do okna: přihlášení mohlo obnovit jiné okno PassSAFE (token je sdílený) → dohnat synchronizaci
 async function poNavratu() {
-  if (document.hidden || !S.trezor || !syncZapnuto() || !S.syncStav || S.syncStav.st !== 'prihlasit') return;
-  if (await Disk.maToken()) synchronizuj().catch(() => {});
+  if (document.hidden || !S.trezor || !syncZapnuto()) return;
+  if (await obnovGoogleBezKliku('návrat do okna')) return;
+  if (S.syncStav && S.syncStav.st === 'prihlasit' && await Disk.maToken()) synchronizuj().catch(() => {});
 }
 window.addEventListener('focus', poNavratu);
 document.addEventListener('visibilitychange', poNavratu);

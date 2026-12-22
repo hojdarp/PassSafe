@@ -350,10 +350,9 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   ok(st.log.some((l) => l.startsWith('auth a@test.cz none')), 'obnova přihlášení je tichá (prompt=none)');
   // token brzy vyprší → při klepnutí v aplikaci se sám obnoví, bez klepnutí na Disk
   await p.evaluate(() => window.PS_Uloziste.nastavHodnotu('gtoken', { access: 'stary', exp: Date.now() + 5 * 60000 }));
-  await p.reload(); await p.waitForSelector('.rozlozeni'); // relace po F5 zůstává odemčená
   const pop5 = p.waitForEvent('popup', { timeout: 8000 }).catch(() => null);
-  await p.click('.nav-pol:has-text("Vše")');
-  ok(!!(await pop5), 'brzy prošlé přihlášení se obnoví samo při klepnutí v aplikaci');
+  await p.reload(); await p.waitForSelector('.rozlozeni'); // relace po F5 zůstává odemčená
+  ok(!!(await pop5), 'brzy prošlé přihlášení se obnoví samo hned po obnovení stránky (bez klepnutí)');
   await p.waitForTimeout(800); s = await cekejSync(p);
   ok(s.st === 'ok', 'po samoobnově synchronizováno: ' + s.text);
   // Google chce potvrzení → stejné okno pokračuje běžným přihlášením

@@ -479,6 +479,7 @@ window.PS_JAZYKY.en = {
  "Zadej hlavní heslo trezoru, který je na Google Disku.": "Enter the master password of the vault on Google Drive.",
  "Klepni pro připojení Google Disku": "Tap to connect Google Drive",
  "Připojuji Google Disk…": "Connecting Google Drive…",
+ "Tip: povol pro PassSAFE vyskakovací okna a Google Disk se bude připojovat úplně sám": "Tip: allow pop-ups for PassSAFE and Google Drive will connect completely on its own",
  "Nejdřív je potřeba se přihlásit ke Googlu": "Sign in to Google first",
  "Synchronizuji s Google Diskem…": "Syncing with Google Drive…",
  "záloha na Disk": "backup to Drive",
