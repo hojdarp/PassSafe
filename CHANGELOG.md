@@ -2,6 +2,10 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.13 (23. 12. 2026)
+- Mobil: Přehled se neotevírá zvětšený a posunutý. Dlouhý název nebo jméno u položky roztáhl stránku přes okraj displeje, teď se zkrátí třemi tečkami. Spodní lišta je zase celá vidět.
+- Mobil: vypnuté zvětšování dvěma prsty.
+
 ## 2.7.12 (22. 12. 2026)
 - Mobilní aplikace: přihlášení ke Google Disku (platí hodinu) se obnoví samo po odemčení, po návratu do aplikace a chvíli před vypršením. Dřív čekalo na klepnutí na štít synchronizace, a proto se změny z webu do mobilu nedostaly.
 - Synchronizace po spuštění i po každé změně dat si vypršelé přihlášení obnoví sama (mobil i web), teprve když to nejde, ukáže „Klepni pro připojení“.

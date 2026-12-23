@@ -274,6 +274,12 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   ok(await m.locator('.cip:has-text("Banky")').count() === 1, 'mobil: kategorie Banky ze synchronizace');
   await m.click('.spodni-pol:has-text("Přehled")'); await m.waitForSelector('.prehled'); await m.waitForTimeout(300);
   await m.screenshot({ path: SH + 'm-prehled.png', fullPage: true });
+  // dlouhé texty nesmí roztáhnout Přehled přes okraj displeje
+  const sirka = await m.evaluate(() => {
+    document.querySelectorAll('.prehled .polozka-pod').forEach((e) => { e.textContent = 'velmi.dlouhe.uzivatelske.jmeno.pro.zkousku@dlouhadomena-firma.example.cz'; });
+    return { stranka: document.documentElement.scrollWidth, displej: screen.width, radku: document.querySelectorAll('.prehled .polozka-pod').length };
+  });
+  ok(sirka.radku > 0 && sirka.stranka <= sirka.displej, 'mobil: Přehled s dlouhými texty se vejde na šířku (' + sirka.stranka + '/' + sirka.displej + ')');
   await m.click('.spodni-pol:has-text("Trezor")');
   await m.screenshot({ path: SH + 'm-seznam.png' });
   await m.click('.polozka-hlavni:has-text("Router")');
