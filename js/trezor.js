@@ -20,6 +20,7 @@
   const KDF = { memory: 64 * 1024 * 1024, iterations: 3, parallelism: 2 };
   const META_TYP = 'PassSAFE.Typ';
   const META_FAV = 'PassSAFE.Oblíbené';
+  const META_ODKAZY = 'PassSAFE.Propojení';
   const META_KAT = 'PassSAFE.kategorie';
 
   const PV = (s) => K.ProtectedValue.fromString(s == null ? '' : String(s));
@@ -207,6 +208,29 @@
       return e.uuid.id;
     }
 
+    // obsah přílohy položky (Uint8Array) nebo null
+    priloha(id, jmeno) {
+      const e = this.najdi(id);
+      const b = e && e.binaries.get(jmeno);
+      return b ? binBajty(b) : null;
+    }
+
+    // nastaví přílohy položky: [{ name, data? (nový soubor), zdroj? (id položky, ze které se převezme) }]
+    async nastavPrilohy(id, seznam) {
+      const e = this.najdi(id);
+      if (!e) return;
+      const nove = new Map();
+      for (const x of seznam) {
+        if (x.data) nove.set(x.name, await this.db.createBinary(K.ProtectedValue.fromBinary(x.data)));
+        else {
+          const z = this.najdi(x.zdroj || id);
+          const b = z && z.binaries.get(x.puvodni || x.name);
+          if (b) nove.set(x.name, b);
+        }
+      }
+      e.binaries = nove;
+    }
+
     // předchozí hesla položky z historie KDBX (nejnovější první, bez opakování a bez současného)
     historieHesel(id) {
       const e = this.najdi(id);
@@ -293,8 +317,19 @@
       custom,
       created: e.times.creationTime ? e.times.creationTime.getTime() : 0,
       modified: e.times.lastModTime || 0,
-      historyCount: e.history.length
+      historyCount: e.history.length,
+      // přílohy (nativní KDBX binaries): jen název a velikost, data se čtou až při stažení
+      // propojené položky (UUID odkazovaných položek)
+      odkazy: txt(e.fields.get(META_ODKAZY)).split(',').filter(Boolean),
+      prilohy: Array.from(e.binaries, ([name, b]) => ({ name, size: binBajty(b).byteLength, zdroj: e.uuid.id }))
     };
+  }
+
+  // obsah přílohy jako Uint8Array (ProtectedValue i obyčejná data)
+  function binBajty(b) {
+    const v = b && typeof b === 'object' && 'value' in b && !(b instanceof K.ProtectedValue) ? b.value : b;
+    if (v instanceof K.ProtectedValue) return v.getBinary();
+    return v instanceof ArrayBuffer ? new Uint8Array(v) : v instanceof Uint8Array ? v : new Uint8Array(0);
   }
 
   function polozkaDoZaznamu(p, e) {
@@ -327,6 +362,7 @@
     }
     pole.set(META_TYP, p.type);
     if (p.fav) pole.set(META_FAV, '1');
+    if (p.odkazy && p.odkazy.length) pole.set(META_ODKAZY, p.odkazy.join(','));
     e.fields = pole;
     e.tags = Array.from(new Set((p.tags || []).map((t) => t.trim()).filter(Boolean)));
   }

@@ -219,6 +219,7 @@ pre.pole-hodnota { white-space: pre-wrap; margin: 0; font: inherit; }
 .f-pole { margin-bottom: 4px; }
 .f-label { font-size: 13px; color: var(--text-2); margin: 12px 0 4px; }
 .f-radek { display: flex; gap: 4px; align-items: center; }
+.f-radek > .inp { flex: 1; min-width: 0; }
 .vlastni-radek { display: grid; grid-template-columns: 1fr 1.4fr auto auto; gap: 6px; align-items: center; margin-bottom: 6px; }
 .seznam-verzi { list-style: none; padding: 0; margin: 0; max-height: 50vh; overflow: auto; }
 .seznam-verzi li { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -420,7 +421,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .prehled-sync { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .filtr-problem { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 14%, var(--panel)); }
 .filtr-problem .btn { margin-left: auto; }
-@media (max-width: 899px) { .prehled { grid-template-columns: 1fr; padding: 12px 12px 90px; } .prehled-dlazdice-mrizka { gap: 6px; } .prehled-dlazdice b { font-size: 20px; } }
+@media (max-width: 899px) { .prehled { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 90px; } .prehled-dlazdice-mrizka { gap: 6px; } .prehled-dlazdice b { font-size: 20px; } }
 
 /* „Živý“ vzhled: sklo, záře akcentu, jemné animace (zapíná se v Nastavení) */
 :root[data-efekty="zive"] body::before { content: ""; position: fixed; inset: -20%; z-index: -2; pointer-events: none;
@@ -604,7 +605,7 @@ button.zkopirovano[style*="--t"]::after { content: ''; position: absolute; inset
 
 /* jednotné Zpět; krátká stránka má Zpět jen nahoře (2.6.5) */
 .nav-dolni.kratka { display: none; }
-.gen-tl { gap: 6px; white-space: nowrap; }
+.gen-tl { gap: 6px; white-space: nowrap; width: 100%; justify-content: center; margin-top: 6px; }
 @media (max-width: 599px) { .gen-tl span { font-size: 14px; } }
 
 /* editor kategorie: ikony v jednom řádku, další po rozkliknutí; kompaktní pole (2.6.5) */
@@ -762,3 +763,29 @@ details[open] > summary::before { transform: rotate(90deg); }
 :root[data-tema]:not([data-tema$="grafit"]) .uvod-ilu { position: relative; margin: 30px 0 14px; }
 :root[data-tema]:not([data-tema$="grafit"]) .uvod-ilu-obr { display: block; aspect-ratio: 968 / 396; border-radius: 16px; border: 1px solid var(--line); background: var(--panel) var(--ilu) center / cover no-repeat; box-shadow: 0 8px 24px #0005; }
 :root[data-tema]:not([data-tema$="grafit"]) .uvod-ilu .logo { position: absolute; left: calc(50% - 28px); top: -28px; width: 56px; height: 56px; margin: 0; border-radius: 14px; border: 0; background: var(--accent); color: var(--accent-text); box-shadow: 0 6px 18px #0006; }
+
+/* přílohy položky */
+.prilohy-seznam:empty { display: none; }
+.priloha { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 6px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.priloha-ik { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.priloha-nazev { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; font-weight: 500; }
+.priloha-nazev small { font-weight: 400; font-size: 12px; color: var(--text-2); }
+.priloha > .btn { flex: none; }
+.drobne.stred { text-align: center; margin-top: 6px; }
+
+/* propojené položky */
+.propojeni { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 6px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); text-align: left; }
+.propojeni .polozka-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.propojeni .polozka-pod { font-size: 12px; color: var(--text-2); }
+.propojeni-tl { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.propojeni-tl:hover .propojeni { border-color: var(--accent); }
+.propojeni-sipka { color: var(--text-2); display: grid; }
+.propojeni-seznam:empty { display: none; }
+.propojeni-vyber { max-height: 50vh; overflow: auto; margin-top: 10px; }
+
+/* značky v seznamu: propojení a přílohy */
+.polozka-znacky { margin-left: auto; flex: none; display: flex; align-items: center; gap: 6px; padding-left: 6px; }
+.polozka-znacky > span { display: grid; }
+
+/* aplikace se nezvětšuje dvěma prsty ani dvojklepnutím (2.7.13) */
+html { touch-action: pan-x pan-y; }

@@ -274,6 +274,12 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   ok(await m.locator('.cip:has-text("Banky")').count() === 1, 'mobil: kategorie Banky ze synchronizace');
   await m.click('.spodni-pol:has-text("Přehled")'); await m.waitForSelector('.prehled'); await m.waitForTimeout(300);
   await m.screenshot({ path: SH + 'm-prehled.png', fullPage: true });
+  // dlouhé texty nesmí roztáhnout Přehled přes okraj displeje
+  const sirka = await m.evaluate(() => {
+    document.querySelectorAll('.prehled .polozka-pod').forEach((e) => { e.textContent = 'velmi.dlouhe.uzivatelske.jmeno.pro.zkousku@dlouhadomena-firma.example.cz'; });
+    return { stranka: document.documentElement.scrollWidth, displej: screen.width, radku: document.querySelectorAll('.prehled .polozka-pod').length };
+  });
+  ok(sirka.radku > 0 && sirka.stranka <= sirka.displej, 'mobil: Přehled s dlouhými texty se vejde na šířku (' + sirka.stranka + '/' + sirka.displej + ')');
   await m.click('.spodni-pol:has-text("Trezor")');
   await m.screenshot({ path: SH + 'm-seznam.png' });
   await m.click('.polozka-hlavni:has-text("Router")');
@@ -339,13 +345,41 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   // vypršelé přihlášení + odemčení kliknutím → přihlášení se otevře samo a synchronizace proběhne
   await fetch(URL0 + 'test/expire');
   await p.evaluate(() => window.PS_Disk.odhlas());
+  const pop4 = p.waitForEvent('popup', { timeout: 8000 }).catch(() => null); // obnoví se už při klepnutí na Zamknout nebo Odemknout
   await p.click('.bocni-pata button:has-text("Zamknout")');
   await p.fill('#hlavni-heslo', HESLO);
-  const pop4 = p.waitForEvent('popup', { timeout: 8000 }).catch(() => null);
   await p.click('button:has-text("Odemknout")'); await p.waitForSelector('.rozlozeni');
   ok(!!(await pop4), 'po odemčení s prošlým přihlášením se otevře přihlášení Google');
   await p.waitForTimeout(500); s = await cekejSync(p);
   ok(s.st === 'ok', 'po odemčení s prošlým přihlášením synchronizováno: ' + s.text);
+  st = await stav();
+  ok(st.log.some((l) => l.startsWith('auth a@test.cz none')), 'obnova přihlášení je tichá (prompt=none)');
+  // token brzy vyprší → při klepnutí v aplikaci se sám obnoví, bez klepnutí na Disk
+  await p.evaluate(() => window.PS_Uloziste.nastavHodnotu('gtoken', { access: 'stary', exp: Date.now() + 5 * 60000 }));
+  const pop5 = p.waitForEvent('popup', { timeout: 8000 }).catch(() => null);
+  await p.reload(); await p.waitForSelector('.rozlozeni'); // relace po F5 zůstává odemčená
+  ok(!!(await pop5), 'brzy prošlé přihlášení se obnoví samo hned po obnovení stránky (bez klepnutí)');
+  await p.waitForTimeout(800); s = await cekejSync(p);
+  ok(s.st === 'ok', 'po samoobnově synchronizováno: ' + s.text);
+  // Google chce potvrzení → stejné okno pokračuje běžným přihlášením
+  await fetch(URL0 + 'test/tiche?chyba=consent_required');
+  await fetch(URL0 + 'test/expire'); await p.evaluate(() => window.PS_Disk.odhlas());
+  const [pop6] = await Promise.all([p.waitForEvent('popup'), p.click('.bocni-pata .sync-btn')]);
+  await p.waitForTimeout(800); s = await cekejSync(p);
+  ok(s.st === 'ok', 'po odmítnutí tichého přihlášení proběhne běžné ve stejném okně: ' + s.text);
+  st = await stav();
+  ok(st.log.some((l) => l === 'auth none consent_required'), 'nejdřív zkoušeno tiše');
+  await fetch(URL0 + 'test/tiche');
+  // přihlášení obnovené v jiném okně (sdílený token) → po návratu do okna se synchronizuje samo
+  const ulozenyToken = await p.evaluate(() => window.PS_Uloziste.hodnota('gtoken'));
+  await p.evaluate(() => window.PS_Disk.odhlas());
+  await p.evaluate(() => synchronizuj()); s = await cekejSync(p);
+  ok(s.st === 'prihlasit', 'bez tokenu stav připojit');
+  await p.evaluate((t) => window.PS_Uloziste.nastavHodnotu('gtoken', t), ulozenyToken);
+  await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await p.waitForFunction(() => window.PS_App.S.syncStav.st === 'ok', null, { timeout: 10000 }).catch(() => {});
+  ok((await p.evaluate(() => window.PS_App.S.syncStav.st)) === 'ok', 'token z jiného okna převzat a synchronizováno ' + JSON.stringify(await p.evaluate(async () => [window.PS_App.S.syncStav, document.hidden, !!(await window.PS_Uloziste.hodnota('gtoken')), (await window.PS_Uloziste.hodnota('synclog')).slice(-4)])));
+  ok((await p.evaluate(() => window.PS_Uloziste.hodnota('synclog'))).some((x) => x.includes('sync OK')), 'záznam synchronizace se ukládá');
   // ruční synchronizace během běžící funguje napoprvé
   await p.evaluate(() => { window.synchronizuj && window.synchronizuj(); });
   await p.click('.bocni-pata .sync-btn'); await p.waitForTimeout(300); s = await cekejSync(p);
@@ -525,6 +559,7 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
     ok(await m.locator('.rozlozeni.s-detailem').count() === 0, 'mobil: systémové Zpět zavře detail');
   }
 
-  ok(errs.length === 0, 'chyby v konzoli: ' + JSON.stringify(errs));
+  const errsBez401 = errs.filter((x) => !x.includes('status of 401')); // 401 = očekávané (test vypršení přihlášení)
+  ok(errsBez401.length === 0, 'chyby v konzoli: ' + JSON.stringify(errsBez401));
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });
