@@ -2,6 +2,9 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.14 (23. 12. 2026)
+- Nová 3D ikona aplikace: štít jako zámek. Stejná na webu i v mobilu, včetně úvodní obrazovky při spuštění.
+
 ## 2.7.13 (23. 12. 2026)
 - Mobil: Přehled se neotevírá zvětšený a posunutý. Dlouhý název nebo jméno u položky roztáhl stránku přes okraj displeje, teď se zkrátí třemi tečkami. Spodní lišta je zase celá vidět.
 - Mobil: vypnuté zvětšování dvěma prsty.
