@@ -123,10 +123,10 @@ function prilohyDetailEl(p) {
     p.prilohy.map((x) => h('div', { class: 'priloha' },
       h('span', { class: 'priloha-ik' }, ik('file', 18)),
       h('span', { class: 'priloha-nazev' }, x.name, h('small', null, velikost(x.size))),
-      h('button', { class: 'btn male', 'aria-label': L('Stáhnout') + ' ' + x.name, onclick: () => {
+      h('button', { class: 'btn male', 'aria-label': L('Stáhnout') + ' ' + x.name, onclick: async () => {
         const d = S.trezor.priloha(p.id, x.name);
         if (!d) { toast(L('Příloha nenalezena'), 'chyba'); return; }
-        stahni(d, x.name); toast(L('Příloha se stahuje (nešifrovaně)'), 'info');
+        if (await stahni(d, x.name)) toast(L('Příloha uložena (nešifrovaně)'), 'info');
       } }, ik('download', 16), L('Stáhnout')))));
 }
 function prilohyEditor(seznam) {

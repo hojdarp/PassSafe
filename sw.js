@@ -1,5 +1,5 @@
 /* PassSAFE – service worker: aplikace funguje offline. Data trezoru tu nejsou, jen soubory aplikace. */
-const VERZE = 'passsafe-2.7.14';
+const VERZE = 'passsafe-2.7.15';
 const SOUBORY = [
   './', 'index.html', 'CHANGELOG.md', 'oauth.html', 'soukromi.html', 'css/app.css', 'manifest.webmanifest',
   'lib/kdbxweb.min.js', 'lib/argon2.umd.min.js', 'lib/capacitor.js', 'lib/qrcode.js', 'js/nativ.js',
@@ -13,15 +13,26 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== VERZE).map((x) => caches.delete(x)))).then(() => self.clients.claim()));
 });
+// Server neodpověděl do 3 s → platí uložená kopie. Dalších 10 s se bere rovnou, ať se stránka neskládá ze dvou verzí.
+const LIMIT = 3000;
+let pomaluDo = 0;
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  // nejdřív síť (aby se aktualizace projevily), při výpadku cache.
+  // nejdřív síť (aby se aktualizace projevily), při výpadku nebo pomalém spojení cache.
   // cache: 'no-cache' = vždy se zeptat serveru, jestli se soubor nezměnil (jinak prohlížeč vrací staré kopie)
-  e.respondWith(
-    (e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request, { cache: 'no-cache' })).then((r) => {
-      if (r.ok) { const kopie = r.clone(); caches.open(VERZE).then((c) => c.put(e.request, kopie)); }
-      return r;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('index.html')))
-  );
+  const sit = (e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request, { cache: 'no-cache' })).then((r) => {
+    if (r.ok) { const kopie = r.clone(); caches.open(VERZE).then((c) => c.put(e.request, kopie)).catch(() => {}); }
+    return r;
+  });
+  e.waitUntil(sit.catch(() => {})); // i pomalá odpověď ještě obnoví uloženou kopii
+  const ulozena = () => caches.match(e.request, { ignoreSearch: true });
+  e.respondWith((async () => {
+    const prvni = await Promise.race([sit.catch(() => null), new Promise((res) => setTimeout(res, Date.now() < pomaluDo ? 0 : LIMIT, 'pomalu'))]);
+    if (prvni && prvni !== 'pomalu') return prvni;
+    const k = await ulozena();
+    if (k) { if (prvni === 'pomalu') pomaluDo = Date.now() + 10000; return k; }
+    // v cache není: počkat na síť, při výpadku úvodní stránka
+    return sit.catch(() => caches.match('index.html'));
+  })());
 });

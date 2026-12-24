@@ -23,7 +23,7 @@ function obrazovkaUvod() {
     h('button', { class: 'btn velke', onclick: () => souborInp.click() }, ik('upload'), L('Otevřít soubor .kdbx')),
     souborInp,
     h('p', { class: 'drobne' }, L('Trezor je ve formátu KeePass (KDBX4), otevřeš ho i v KeePassXC nebo KeePassDX.')),
-    h('p', { class: 'drobne' }, h('a', { href: 'soukromi.html', target: '_blank', rel: 'noopener' }, L('Zásady ochrany soukromí')))
+    h('p', { class: 'drobne' }, h('button', { type: 'button', class: 'odkaz', onclick: ukazSoukromi }, L('Zásady ochrany soukromí')))
   );
 }
 
@@ -51,6 +51,12 @@ function otevriZDisku() {
     toast(L('Trezor stažen z Google Disku'));
     spustTrezor();
   }).catch((e) => toast(textChybyGoogle(e), 'chyba'));
+}
+
+// slabé hlavní heslo jde použít jen po výslovném potvrzení
+async function potvrdSlabeHlavni(heslo) {
+  if (G.odhad(heslo) >= 40) return true;
+  return potvrd(L('Tohle hlavní heslo je slabé'), L('Obsahuje běžná slova nebo řady znaků, které se zkoušejí jako první. Bezpečnější jsou čtyři a víc náhodných slov.'), L('Přesto použít'), true);
 }
 
 function silomer(inp) {
@@ -82,6 +88,7 @@ function obrazovkaVytvor(o) {
       chyba.textContent = '';
       if (h1.value.length < 10) { chyba.textContent = L('Hlavní heslo musí mít alespoň 10 znaků.'); return; }
       if (h1.value !== h2.value) { chyba.textContent = L('Hesla se neshodují.'); return; }
+      if (!(await potvrdSlabeHlavni(h1.value))) return;
       btn.disabled = true; btn.textContent = L('Vytvářím…');
       try {
         S.trezor = await Trezor.vytvor(h1.value, 'PassSAFE');
@@ -236,6 +243,15 @@ async function importuj(soubor, novy) {
     const ok = await potvrd(L('Nahradit trezor?'), L('Aktuální trezor nahradím souborem {0}. Současná verze zůstane v historii verzí.', soubor.name) +
       (syncZapnuto() ? L(' Změna se pak promítne i na Google Disk.') : ''), L('Nahradit'), true);
     if (!ok) return;
+  }
+  if (!novy && S.trezor.stejnyTrezor(t)) {
+    // starší záloha téhož trezoru: vrátit obsah jako nové změny, jinak by ji synchronizace hned přepsala
+    S.trezor.obnovZe(t);
+    S.vybrana = null;
+    await uloz();
+    toast(L('Obsah zálohy obnoven, hlavní heslo zůstává současné'));
+    vykresli();
+    return;
   }
   if (t.db.header.versionMajor < 4) t.db.upgrade();
   S.trezor = t;

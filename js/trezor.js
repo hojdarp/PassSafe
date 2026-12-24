@@ -22,6 +22,7 @@
   const META_FAV = 'PassSAFE.Oblíbené';
   const META_ODKAZY = 'PassSAFE.Propojení';
   const META_KAT = 'PassSAFE.kategorie';
+  const META_HESLO_OD = 'PassSAFE.HesloOd'; // kdy se heslo naposledy změnilo (ISO čas)
 
   const PV = (s) => K.ProtectedValue.fromString(s == null ? '' : String(s));
   const txt = (v) => (v == null ? '' : v instanceof K.ProtectedValue ? v.getText() : String(v));
@@ -66,7 +67,51 @@
       }
     }
 
-    async uloz() { return this.db.save(); }
+    async uloz() {
+      // jen tolik starších verzí položky, kolik dovoluje trezor, a pryč s přílohami, které už nikdo nepoužívá
+      this.db.cleanup({ historyRules: true, binaries: true });
+      return this.db.save();
+    }
+
+    stejnyTrezor(jiny) { return this.db.getDefaultGroup().uuid.id === jiny.db.getDefaultGroup().uuid.id; }
+
+    // Vrátí obsah do stavu starší verze téhož trezoru jako nové změny, takže vydrží i synchronizaci.
+    // Přepsané údaje zůstanou v historii položek, později přidané položky skončí v koši, hlavní heslo se nemění.
+    obnovZe(stary) {
+      const kat = stary.data(META_KAT);
+      if (kat && kat.seznam && JSON.stringify(kat.seznam) !== JSON.stringify(Kat.seznam())) this.ulozKategorie(kat.seznam);
+      const ponechat = new Set(), noveId = new Map();
+      for (const e of Array.from(stary.db.getDefaultGroup().allEntries())) {
+        const vKosi = stary.veKosi(e);
+        let cil = this.najdi(e.uuid.id);
+        if (!cil) {
+          if (vKosi) continue;
+          cil = this.db.importEntry(e, this.skupina(typZaznamu(e)), stary.db);
+          noveId.set(e.uuid.id, cil.uuid.id);
+        } else {
+          if (otisk(e) !== otisk(cil)) {
+            cil.pushHistory();
+            const casy = cil.times, uuid = cil.uuid;
+            cil.copyFrom(e);
+            cil.times = casy; cil.uuid = uuid;
+            for (const b of cil.binaries.values()) if (b.hash && !this.db.binaries.getValueByHash(b.hash)) this.db.binaries.addWithHash(b);
+            cil.times.update();
+          }
+          if (this.veKosi(cil) !== vKosi) {
+            if (vKosi) this.db.remove(cil); else this.db.move(cil, this.skupina(typZaznamu(cil)));
+            cil.times.update();
+          }
+        }
+        ponechat.add(cil.uuid.id);
+      }
+      for (const e of Array.from(this.zaznamy(false))) if (!ponechat.has(e.uuid.id)) this.db.remove(e);
+      // položky vrácené po trvalém smazání mají nové ID → opravit propojení
+      if (noveId.size) for (const e of this.zaznamy(false)) {
+        const o = txt(e.fields.get(META_ODKAZY));
+        const n = o.split(',').map((x) => noveId.get(x) || x).join(',');
+        if (n !== o) { e.fields.set(META_ODKAZY, n); e.times.update(); }
+      }
+    }
 
     // vlastní data aplikace uložená šifrovaně v trezoru (synchronizují se s ním)
     data(klic) {
@@ -228,6 +273,8 @@
           if (b) nove.set(x.name, b);
         }
       }
+      // odebraná příloha zmizí i ze starších verzí položky, jinak by dál zabírala místo v trezoru
+      for (const [jmeno] of e.binaries) if (!nove.has(jmeno)) for (const h of e.history) h.binaries.delete(jmeno);
       e.binaries = nove;
     }
 
@@ -264,6 +311,26 @@
       for (const e of this.zaznamy(false)) for (const t of e.tags) s.set(t, (s.get(t) || 0) + 1);
       return Array.from(s.entries()).sort((a, b) => a[0].localeCompare(b[0], 'cs'));
     }
+  }
+
+  // obsah záznamu pro porovnání dvou verzí
+  function otisk(e) {
+    return JSON.stringify([Array.from(e.fields, ([k, v]) => [k, txt(v)]).filter(([k, v]) => v !== '' && k !== META_HESLO_OD).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
+      e.tags.slice().sort(), Array.from(e.binaries, ([k, b]) => [k, b.hash || binBajty(b).byteLength]).sort()]);
+  }
+
+  // Kdy se naposledy změnilo heslo (ms). Historie ukáže změnu přesně; když v ní není (nebo už je zkrácená),
+  // platí uložený údaj, jinak nejstarší známá verze.
+  function hesloOd(e) {
+    const ted = txt(e.fields.get('Password'));
+    const cas = (x) => (x.times.lastModTime ? new Date(x.times.lastModTime).getTime() : 0);
+    let od = cas(e);
+    for (let i = e.history.length - 1; i >= 0; i--) {
+      if (txt(e.history[i].fields.get('Password')) !== ted) return od;
+      od = cas(e.history[i]);
+    }
+    const ulozeno = Date.parse(txt(e.fields.get(META_HESLO_OD)));
+    return ulozeno ? Math.min(ulozeno, od) : od;
   }
 
   function odhadniTyp(e) {
@@ -317,6 +384,7 @@
       custom,
       created: e.times.creationTime ? e.times.creationTime.getTime() : 0,
       modified: e.times.lastModTime || 0,
+      hesloOd: hesloOd(e),
       historyCount: e.history.length,
       // přílohy (nativní KDBX binaries): jen název a velikost, data se čtou až při stažení
       // propojené položky (UUID odkazovaných položek)
@@ -363,6 +431,8 @@
     pole.set(META_TYP, p.type);
     if (p.fav) pole.set(META_FAV, '1');
     if (p.odkazy && p.odkazy.length) pole.set(META_ODKAZY, p.odkazy.join(','));
+    const noveHeslo = txt(pole.get('Password'));
+    if (noveHeslo) pole.set(META_HESLO_OD, new Date(noveHeslo === txt(e.fields.get('Password')) ? hesloOd(e) || Date.now() : Date.now()).toISOString());
     e.fields = pole;
     e.tags = Array.from(new Set((p.tags || []).map((t) => t.trim()).filter(Boolean)));
   }

@@ -2,6 +2,7 @@ package cz.hojdar.passsafe;
 
 import android.accounts.Account;
 import android.app.Activity;
+import android.content.Intent;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
@@ -25,6 +26,7 @@ import com.google.android.gms.auth.api.identity.AuthorizationResult;
 import com.google.android.gms.auth.api.identity.Identity;
 import com.google.android.gms.common.api.Scope;
 
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.Collections;
@@ -39,6 +41,7 @@ import javax.crypto.spec.GCMParameterSpec;
  *  - otisk prstu: hlavní heslo se šifruje klíčem v Android Keystore, který jde použít jen po ověření otiskem
  *    (klíč se zneplatní, když se v telefonu změní otisky),
  *  - Google Disk: přístupový token s oprávněním drive.file přes Google Identity (bez okna prohlížeče),
+ *  - uložení souboru (záloha, příloha, export) přes systémové okno „Uložit jako“,
  *  - (zákaz snímků obrazovky je v testovací verzi vypnutý).
  */
 @CapacitorPlugin(name = "PassSafeNativ")
@@ -47,10 +50,14 @@ public class NativPlugin extends Plugin {
     private static final String DISK = "https://www.googleapis.com/auth/drive.file";
     private ActivityResultLauncher<IntentSenderRequest> souhlas;
     private PluginCall cekajici;
+    private ActivityResultLauncher<Intent> ulozeni;
+    private PluginCall cekaUlozeni;
+    private byte[] dataUlozeni;
 
     @Override
     public void load() {
         souhlas = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::poSouhlasu);
+        ulozeni = getActivity().registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::poVyberuSouboru);
         // Snímky obrazovky jsou v testovací verzi povolené (kvůli hlášení chyb). Zákaz: FLAG_SECURE.
     }
 
@@ -89,6 +96,45 @@ public class NativPlugin extends Plugin {
         JSObject o = new JSObject();
         o.put("token", r.getAccessToken());
         call.resolve(o);
+    }
+
+    // ------------------------------------------------------------ uložení souboru
+    /** Uloží data (base64) do souboru, který uživatel vybere v systémovém okně. */
+    @PluginMethod
+    public void ulozSoubor(PluginCall call) {
+        String jmeno = call.getString("jmeno"), data = call.getString("data");
+        if (jmeno == null || data == null) { call.reject("Chybí data souboru", "ULOZENI_CHYBA"); return; }
+        if (cekaUlozeni != null) { call.reject("Ukládání už probíhá", "ULOZENI_CHYBA"); return; }
+        try {
+            dataUlozeni = Base64.decode(data, Base64.DEFAULT);
+            cekaUlozeni = call;
+            ulozeni.launch(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/octet-stream")
+                .putExtra(Intent.EXTRA_TITLE, jmeno));
+        } catch (Exception e) {
+            dataUlozeni = null;
+            cekaUlozeni = null;
+            call.reject(String.valueOf(e.getMessage()), "ULOZENI_CHYBA");
+        }
+    }
+
+    private void poVyberuSouboru(ActivityResult res) {
+        PluginCall call = cekaUlozeni;
+        byte[] data = dataUlozeni;
+        cekaUlozeni = null;
+        dataUlozeni = null;
+        if (call == null) return;
+        if (res.getResultCode() != Activity.RESULT_OK || res.getData() == null || res.getData().getData() == null) { call.reject("Zrušeno", "ZRUSENO"); return; }
+        try (OutputStream o = getContext().getContentResolver().openOutputStream(res.getData().getData(), "wt")) {
+            if (o == null) throw new java.io.IOException("Soubor nejde otevřít");
+            o.write(data);
+            o.flush();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()), "ULOZENI_CHYBA");
+            return;
+        }
+        call.resolve();
     }
 
     // ------------------------------------------------------------ otisk prstu

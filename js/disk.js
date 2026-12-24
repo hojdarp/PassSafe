@@ -13,6 +13,9 @@
   const KANAL = 'passsafe-oauth';
   const U = window.PS_Uloziste;
 
+  // starší verze tu nechávaly token z přihlášení
+  try { localStorage.removeItem(KANAL); } catch (e) { /* nic */ }
+
   let token = null; // { access, exp }
 
   const redirectUri = () => new URL('oauth.html', location.href).href.split('#')[0].split('?')[0];
@@ -154,8 +157,8 @@
   const POLE = 'id,name,version,modifiedTime,trashed,size';
   const q = (s) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
-  async function najdi(dotaz) {
-    const r = await api(API + '/files?' + new URLSearchParams({ q: dotaz, spaces: 'drive', fields: 'files(' + POLE + ')', orderBy: 'modifiedTime desc', pageSize: '10' }));
+  async function najdi(dotaz, pocet) {
+    const r = await api(API + '/files?' + new URLSearchParams({ q: dotaz, spaces: 'drive', fields: 'files(' + POLE + ')', orderBy: 'modifiedTime desc', pageSize: String(pocet || 10) }));
     return r ? ((await r.json()).files || []) : [];
   }
 
@@ -227,6 +230,21 @@
     return jmeno;
   }
 
+  // po změně hlavního hesla: natrvalo smaže zálohy i starší verze souboru na Disku (jdou otevřít starým heslem)
+  // a hned vytvoří novou zálohu. Vrátí počet kopií, které se smazat nepodařilo.
+  async function smazStareKopie(bytes, id) {
+    const s = await slozka(false);
+    const stare = s ? (await najdi(`'${s}' in parents and trashed=false`, 100)).filter((f) => f.name.startsWith(ZALOHA)) : [];
+    await zalohuj(bytes, 1000);
+    let chyby = 0;
+    const smaz = async (cesta) => { try { await api(API + '/files/' + cesta, { method: 'DELETE' }); } catch (e) { chyby++; } };
+    for (const f of stare) await smaz(encodeURIComponent(f.id));
+    const r = await api(API + '/files/' + encodeURIComponent(id) + '/revisions?' + new URLSearchParams({ fields: 'revisions(id)', pageSize: '200' }));
+    const verze = r ? ((await r.json()).revisions || []) : [];
+    for (const v of verze.slice(0, -1)) await smaz(encodeURIComponent(id) + '/revisions/' + encodeURIComponent(v.id));
+    return chyby;
+  }
+
   async function ucet() {
     try {
       const r = await api(API + '/about?fields=user(emailAddress,displayName)');
@@ -275,5 +293,5 @@
   const prihlasuje = () => !!probiha;
   const cekej = () => (probiha || Promise.resolve()).catch(() => {});
   nactiToken().catch(() => {}); // token z minula do paměti (kvůli tokenTed hned po startu)
-  window.PS_Disk = { zalohuj, prihlas, prihlasuje, cekej, zaznam, odhlas, maToken, tokenTed, najdiSoubor, stahniId, meta, ucet, backend, clientId, redirectUri, SOUBOR, SLOZKA };
+  window.PS_Disk = { zalohuj, smazStareKopie, prihlas, prihlasuje, cekej, zaznam, odhlas, maToken, tokenTed, najdiSoubor, stahniId, meta, ucet, backend, clientId, redirectUri, SOUBOR, SLOZKA };
 })();

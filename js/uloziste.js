@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const DB = 'passsafe', STORE = 'kv', HISTORIE_MAX = 20;
+  const DB = 'passsafe', STORE = 'kv', HISTORIE_MAX = 20, HISTORIE_BAJTU = 30 * 1024 * 1024;
   let dbp = null;
 
   function otevriDb() {
@@ -41,14 +41,19 @@
       await set('trezor', zaznam);
       const h = (await get('historie')) || [];
       h.unshift(zaznam);
-      await set('historie', h.slice(0, HISTORIE_MAX));
+      // nejvýš 20 verzí a dohromady 30 MB (velké přílohy), dvě poslední se nechají vždy
+      let soucet = 0;
+      await set('historie', h.filter((z, i) => { soucet += z.bytes.byteLength; return i < 2 || (i < HISTORIE_MAX && soucet <= HISTORIE_BAJTU); }));
       return zaznam;
     },
 
     async historie() { return (await get('historie')) || []; },
 
+    // nechá jen současnou verzi (starší jdou otevřít starým hlavním heslem)
+    async smazStarsiVerze() { await set('historie', ((await get('historie')) || []).slice(0, 1)); },
+
     async smazVse() {
-      for (const k of ['trezor', 'historie', 'soubor', 'posledniZaloha', 'sync', 'bio', 'gtoken']) await del(k);
+      for (const k of ['trezor', 'historie', 'soubor', 'posledniZaloha', 'sync', 'bio', 'gtoken', 'synclog', 'relaceKlic']) await del(k);
     },
 
     async nastaveni() {

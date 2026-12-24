@@ -2,6 +2,20 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.15 (24. 12. 2026)
+Opravy z auditu aplikace.
+- Zabezpečení mobilní aplikace: hlavní heslo se už nezapisuje do systémového záznamu telefonu, APK je ostré sestavení (ne ladicí), Android nezálohuje data aplikace a v přehledu spuštěných aplikací není vidět obsah trezoru (Android 13+).
+- Síla hesla se počítá realisticky: pozná běžná slova, jména, letopočty a řady znaků. U slabého hlavního hesla se PassSAFE zeptá, jestli ho opravdu chceš.
+- Po změně hlavního hesla nabídne smazání starších kopií, které jdou otevřít starým heslem (v zařízení i na Google Disku).
+- Obnovení starší verze a otevření starší zálohy vydrží i synchronizaci s Google Diskem. Později přidané položky se přesunou do koše, hlavní heslo zůstává současné.
+- Mobil: záloha, přílohy a export CSV se ukládají přes systémové okno „Uložit jako“. Zásady soukromí se otevřou v okně aplikace.
+- Smazané přílohy už nezabírají místo v trezoru. Historie verzí v zařízení má nejvýš 30 MB.
+- „Starší než rok“ se počítá od poslední změny hesla, ne od jakékoli úpravy položky.
+- Kliknutí na Vše nebo kategorii zruší filtr slabých, opakovaných a starých hesel.
+- Web se při pomalém spojení s NAS otevře z uložené kopie do 3 sekund.
+- Přihlášení ke Googlu nezůstává v úložišti prohlížeče.
+- Mobil: název v detailu přes celou šířku, větší plochy pro prst, kulaté + i na Přehledu. Nastavení bez opakovaných nadpisů, klidnější pozadí seznamu ve světlých tématech, jednotné velikosti písma a zaoblení.
+
 ## 2.7.14 (23. 12. 2026)
 - Nová 3D ikona aplikace: štít jako zámek. Stejná na webu i v mobilu, včetně úvodní obrazovky při spuštění.
 
