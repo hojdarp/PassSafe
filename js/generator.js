@@ -40,7 +40,7 @@
   }
 
   function fraze(o) {
-    const slova = window.PS_SLOVA;
+    const slova = (window.PS_Jazyk && PS_Jazyk.jazyk !== 'cs' && window.PS_SLOVA_EN) || window.PS_SLOVA;
     const pocet = Math.max(3, Math.min(12, o.slov | 0));
     const out = [];
     for (let i = 0; i < pocet; i++) {
@@ -69,10 +69,10 @@
   }
 
   function hodnoceni(bity) {
-    if (bity < 40) return { txt: 'Slabé', tr: 'slabe', proc: Math.max(8, bity / 1.28) };
-    if (bity < 60) return { txt: 'Průměrné', tr: 'prumer', proc: bity / 1.28 };
-    if (bity < 80) return { txt: 'Silné', tr: 'silne', proc: bity / 1.28 };
-    return { txt: 'Velmi silné', tr: 'vsilne', proc: Math.min(100, bity / 1.28) };
+    if (bity < 40) return { txt: L('Slabé'), tr: 'slabe', proc: Math.max(8, bity / 1.28) };
+    if (bity < 60) return { txt: L('Průměrné'), tr: 'prumer', proc: bity / 1.28 };
+    if (bity < 80) return { txt: L('Silné'), tr: 'silne', proc: bity / 1.28 };
+    return { txt: L('Velmi silné'), tr: 'vsilne', proc: Math.min(100, bity / 1.28) };
   }
 
   window.PS_Generator = { generuj, odhad, hodnoceni };

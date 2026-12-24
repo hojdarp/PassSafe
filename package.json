@@ -1,0 +1,17 @@
+{
+  "name": "passsafe",
+  "version": "2.6.0",
+  "private": true,
+  "description": "PassSAFE – správce hesel (KDBX4). Web z NAS a mobilní aplikace (Capacitor).",
+  "scripts": {
+    "www": "node scripts/www.js",
+    "android": "node scripts/www.js && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.3.7",
+    "@capacitor/core": "8.3.7"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.3.7"
+  }
+}

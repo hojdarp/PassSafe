@@ -1,0 +1,121 @@
+<title>Návrhy PassSAFE 2.7</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work
+   IDEA nastavení aplikace PassSAFE (Grafit): seznam návrhů s volbou Ano / Ne / Probrat
+   PICTURE samotný formulář – řádky návrhů s trojitým přepínačem a poznámkou
+   COLOUR grafit #0e0e10 / #f4f4f5, zelená = ano, šedá = ne, jantarová = probrat
+   TYPE Inter
+   LAYOUT jeden sloupec skupin, lišta s odesláním dole */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f5,#0e0e10);--panel:light-dark(#fff,#18181b);--panel2:light-dark(#f0f0f2,#222226);--ink:light-dark(#18181b,#ededef);--ink2:light-dark(#52525b,#a1a1aa);--line:light-dark(#e4e4e7,#2e2e33);--ok:light-dark(#15803d,#4ade80);--ne:light-dark(#71717a,#71717a);--q:light-dark(#b45309,#fbbf24);--acc:light-dark(#27272a,#e4e4e7);--acct:light-dark(#fff,#0e0e10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:28px 140px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:900px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;letter-spacing:-.02em;margin:0 0 8px}
+.uvod{color:var(--ink2);margin:0 0 18px;max-width:70ch}
+.karta{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 16px 10px;margin-bottom:14px}
+.karta h2{font-size:17px;margin:10px 0 2px}
+.karta>p{margin:0 0 6px;color:var(--ink2);font-size:14px}
+.bod{padding:12px 0;border-top:1px solid var(--line)}
+.bod:first-of-type{border-top:0}
+.radek{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:start}
+.nazev{font-weight:600;font-size:15px}
+.popis{color:var(--ink2);font-size:13px;margin-top:2px}
+.znacka{display:inline-block;font-size:12px;font-weight:600;color:var(--ink2);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:6px;white-space:nowrap}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:inherit;font-size:14px;font-weight:600;border:0;background:var(--panel2);color:var(--ink2);padding:0 12px;min-width:50px;min-height:40px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true].ano{background:var(--ok);color:var(--acct)}
+.seg button[aria-pressed=true].ne{background:var(--ne);color:#fff}
+.seg button[aria-pressed=true].q{background:var(--q);color:#18181b}
+textarea{display:block;width:100%;margin-top:8px;font:inherit;font-size:15px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);min-height:44px;resize:vertical}
+.pozn{font-size:13px;color:var(--ink2);background:none;border:0;padding:6px 0 0;cursor:pointer;text-decoration:underline;min-height:0}
+.lista{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:12px max(5vw,16px) calc(12px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:12px;justify-content:space-between}
+.lista p{margin:0;color:var(--ink2);font-size:14px}
+.odeslat{font:inherit;font-weight:700;border-radius:12px;border:0;padding:12px 22px;background:var(--acc);color:var(--acct);cursor:pointer;min-height:44px;flex:none}
+.odeslat:disabled{opacity:.5}
+.stav{color:var(--ok);font-weight:600}
+@media(max-width:560px){.radek{grid-template-columns:minmax(0,1fr)}.seg{justify-self:start}}
+</style>
+
+<div class="band">
+  <h1>Návrhy na další verzi PassSAFE</h1>
+  <p class="uvod">U každého bodu klikni na <b>Ano</b>, <b>Ne</b> nebo <b>?</b>, když ho chceš doplnit nebo probrat. Ke každému bodu můžeš připsat poznámku. Body, které doporučuji, jsou předvyplněné. Nakonec klikni na Odeslat Claudovi.</p>
+  <div id="seznam"></div>
+  <section class="karta"><h2>Něco dalšího?</h2><p>Vlastní nápady nebo cokoli, co v seznamu chybí.</p><textarea id="dalsi" placeholder="Napiš sem…"></textarea></section>
+</div>
+<div class="lista"><p id="souhrn"></p><button class="odeslat" id="odeslat" type="button">Odeslat Claudovi</button></div>
+
+<script>
+{
+const S=[
+ ['A. Přidat','Nové funkce.',[
+  [1,'Automatické vyplňování hesel v Androidu','Při přihlášení v jiné aplikaci nebo v Chrome nabídne klávesnice jméno a heslo z PassSAFE (jako Bitwarden, KeePassDX).','velká, až po Google Play',''],
+  [2,'Duplikovat položku','Kopie položky jedním klepnutím, pro podobné účty.','malá','ano'],
+  [3,'Wi‑Fi jako QR kód','V detailu Wi‑Fi se ukáže QR kód, návštěva se připojí naskenováním.','malá','ano'],
+  [4,'Historie generátoru','Posledních pár vygenerovaných hesel, kdyby se heslo neuložilo.','malá',''],
+  [5,'Barevné avatary s písmenem','Místo stejné ikony u všech webů barevný kroužek s počátečním písmenem (bez stahování ikon webů).','malá','ano'],
+  [6,'Klávesové zkratky na PC','Ctrl+F hledat, Ctrl+N nová položka, Ctrl+L zamknout, Esc zpět.','malá',''],
+  [7,'Přílohy k položce','Malé soubory, třeba sken karty. Zvětšuje trezor a synchronizaci.','střední',''],
+  [8,'Datum vypršení u položky','Upozornění na Přehledu, když heslo nebo doklad brzy vyprší.','střední',''],
+  [9,'Fráze z anglických slov','V generátoru, když je zapnutá angličtina.','malá',''],
+  [10,'Automatická kontrola úniků','Jednou týdně sama, místo ručního tlačítka.','malá','']]],
+ ['B. Změnit nebo zjednodušit','Úpravy toho, co už je.',[
+  [11,'Dolní menu: Oblíbené místo Generátoru','Pokud chceš jinou položku (Zamknout, Hledat), napiš ji do poznámky.','malá','ano'],
+  [12,'Zamknout jen v horním řádku','Dnes je tlačítko na 3 místech (Přehled, hlavička seznamu, horní řádek).','malá','ano'],
+  [13,'Výzva „Připojit Google Disk“ jen na Přehledu','Dnes je na Přehledu i v seznamu Trezor.','malá','ano'],
+  [14,'Počet položek nad seznamem jen při hledání','Počet je i v horním řádku a na Přehledu.','malá','ano'],
+  [15,'ID klienta Google schovat do „Pokročilé“','Je to technické nastavení, běžně se nemění.','malá','ano'],
+  [16,'Hledání přímo na Přehledu','Pole hledání nahoře na Přehledu, jako v 1Password.','malá',''],
+  [17,'Po otevření rovnou spustit čtečku otisku','Na mobilu s otiskem bez klepnutí na tlačítko.','malá','']]],
+ ['C. Zvážit odebrání','Co je navíc nebo skoro k ničemu.',[
+  [18,'Odebrat „Soubor na PC (automaticky)“','Od zavedení Google Disku je to záloha navíc a funguje jen v Chrome na PC.','malá','ano'],
+  [19,'„Zůstat odemčený po obnovení stránky“ jen na webu','V mobilní aplikaci je už skryté.','malá',''],
+  [20,'Méně výchozích kategorií pro nové trezory','Weby, E-maily, Wi‑Fi, Karty, Poznámky, Vlastní. Tvoje současné kategorie zůstanou.','malá',''],
+  [21,'Omezit počet vzhledů','10 témat, 13 pozadí a živý vzhled. Nic neodebírat, jen zvážit.','malá','']]],
+ ['D. Google Play','Nutné před vydáním v obchodě.',[
+  [22,'Android OAuth klient v Google Cloud','Bez něj v mobilní aplikaci nejde Google Disk. Uděláš ho ty, provedu tě krok za krokem.','malá','ano'],
+  [23,'Ostrý podpisový klíč','Místo testovacího, s bezpečnou zálohou.','malá','ano'],
+  [24,'Zásady ochrany soukromí na veřejné adrese','Google Play ji vyžaduje.','malá','ano'],
+  [25,'Bezpečnost dat a snímky do obchodu','Formulář v Google Play a obrázky aplikace.','střední','ano']]]
+];
+const st={};S.forEach(g=>g[2].forEach(b=>st[b[0]]={v:b[4],p:'',otevrena:false}));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const el=document.getElementById('seznam');
+const tl=(n,v,cls,txt)=>`<button type="button" class="${cls}" data-n="${n}" data-v="${v}" aria-pressed="${st[n].v===v}">${txt}</button>`;
+function kresli(){
+ el.innerHTML=S.map(([nadpis,pod,body])=>`<section class="karta"><h2>${esc(nadpis)}</h2><p>${esc(pod)}</p>`+body.map(([n,t,d,nar])=>`<div class="bod"><div class="radek"><div><div class="nazev">${n}. ${esc(t)}<span class="znacka">${esc(nar)}</span></div><div class="popis">${esc(d)}</div></div>
+ <div class="seg" role="group" aria-label="Volba pro bod ${n}">${tl(n,'ano','ano','Ano')}${tl(n,'ne','ne','Ne')}${tl(n,'?','q','?')}</div></div>
+ ${st[n].otevrena||st[n].v==='?'||st[n].p?`<textarea data-p="${n}" placeholder="${st[n].v==='?'?'Co chceš doplnit nebo probrat?':'Poznámka'}" aria-label="Poznámka k bodu ${n}">${esc(st[n].p)}</textarea>`:`<button type="button" class="pozn" data-o="${n}">Přidat poznámku</button>`}</div>`).join('')+`</section>`).join('');
+ souhrn();
+}
+function souhrn(){
+ const h=Object.values(st);
+ document.getElementById('souhrn').textContent=`Ano ${h.filter(x=>x.v==='ano').length} · Ne ${h.filter(x=>x.v==='ne').length} · Probrat ${h.filter(x=>x.v==='?').length} · Nevybráno ${h.filter(x=>!x.v).length}`;
+}
+el.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.o){st[b.dataset.o].otevrena=true;kresli();const t=el.querySelector(`textarea[data-p="${b.dataset.o}"]`);if(t)t.focus();return}
+ const n=b.dataset.n,v=b.dataset.v;if(!n)return;
+ st[n].v=st[n].v===v?'':v;kresli();
+ if(v==='?'&&st[n].v==='?'){const t=el.querySelector(`textarea[data-p="${n}"]`);if(t)t.focus()}
+});
+el.addEventListener('input',e=>{const t=e.target;if(t.dataset.p)st[t.dataset.p].p=t.value});
+kresli();
+const btn=document.getElementById('odeslat');
+btn.addEventListener('click',async()=>{
+ const body=[];S.forEach(g=>g[2].forEach(([n,t])=>body.push({bod:n,nazev:t,volba:st[n].v||'nevybráno',poznamka:st[n].p.trim()})));
+ const out={cas:new Date().toISOString(),body,dalsi:document.getElementById('dalsi').value.trim()};
+ btn.disabled=true;btn.textContent='Odesílám…';
+ try{
+  const db=await window.claude?.use?.('db');
+  if(!db)throw new Error('x');
+  await db.doc('volby/navrhy').set(out);
+  btn.textContent='Odesláno';btn.disabled=false;
+  const s=document.getElementById('souhrn');s.textContent='';const b=document.createElement('span');b.className='stav';b.textContent='Uloženo. Napiš Claudovi „hotovo“.';s.append(b);
+ }catch(e){btn.disabled=false;btn.textContent='Odeslat Claudovi';document.getElementById('souhrn').textContent='Odeslání se nepovedlo, zkus to znovu.'}
+});
+}
+</script>
