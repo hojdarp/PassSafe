@@ -2,6 +2,34 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.14 (23. 12. 2026)
+- Nová 3D ikona aplikace: štít jako zámek. Stejná na webu i v mobilu, včetně úvodní obrazovky při spuštění.
+
+## 2.7.13 (23. 12. 2026)
+- Mobil: Přehled se neotevírá zvětšený a posunutý. Dlouhý název nebo jméno u položky roztáhl stránku přes okraj displeje, teď se zkrátí třemi tečkami. Spodní lišta je zase celá vidět.
+- Mobil: vypnuté zvětšování dvěma prsty.
+
+## 2.7.12 (22. 12. 2026)
+- Mobilní aplikace: přihlášení ke Google Disku (platí hodinu) se obnoví samo po odemčení, po návratu do aplikace a chvíli před vypršením. Dřív čekalo na klepnutí na štít synchronizace, a proto se změny z webu do mobilu nedostaly.
+- Synchronizace po spuštění i po každé změně dat si vypršelé přihlášení obnoví sama (mobil i web), teprve když to nejde, ukáže „Klepni pro připojení“.
+
+## 2.7.11 (22. 12. 2026)
+- Web: Google Disk se připojí hned po odemčení i bez klepnutí (např. po odemčení otiskem nebo po obnovení stránky), při návratu do okna a chvíli před vypršením přihlášení. Prohlížeč to dovolí, když má PassSAFE povolená vyskakovací okna. Jinak se Disk připojí při prvním klepnutí v aplikaci a PassSAFE jednou ukáže tip, jak okna povolit.
+
+## 2.7.10 (22. 12. 2026)
+- Přehled: u položek v Oblíbených a Naposledy upravených jsou vpravo stejné ikonky propojení a příloh jako v seznamu.
+- Přehled: upozornění „Změny čekají na odeslání na Google Disk“ zmizí hned po synchronizaci (dřív zůstalo, dokud se Přehled znovu neotevřel).
+
+## 2.7.9 (22. 12. 2026)
+- Seznam položek: vpravo u položky ikonka řetízku, když má propojené položky (i když na ni odkazuje jiná), a sponka, když má přílohu.
+
+## 2.7.8 (22. 12. 2026)
+- Web: oprava samostatného připojení ke Google Disku. Když přihlášení obnoví jiné okno PassSAFE, převezme ho i tohle okno a hned synchronizuje. Ve stavu „Klepni pro připojení“ se přihlášení zkusí samo při nejbližším klepnutí kamkoli v aplikaci.
+- Po obnovení přihlášení se hned nahrají i čekající změny.
+
+## 2.7.7 (21. 12. 2026)
+- Web: připojení ke Google Disku se obnovuje samo. Když přihlášení Google (platí hodinu) brzy vyprší, při nejbližším klepnutí v aplikaci (třeba na Odemknout) se krátce otevře okno a hned samo zavře, bez potvrzování. Jen když Google opravdu něco potřebuje (např. odhlášení z Googlu), pokračuje ve stejném okně běžné přihlášení.
+
 ## 2.7.6 (21. 12. 2026)
 - Přílohy u položek: v editoru „Přidat soubor“ (do 1 MB, např. klíč nebo certifikát), soubor se uloží zašifrovaně přímo v trezoru (KDBX, kompatibilní s KeePass). V detailu „Stáhnout“ vrátí přesně stejný soubor se stejným jménem a příponou.
 - Webová adresa v detailu položky je odkaz, klepnutím se web otevře v novém okně.

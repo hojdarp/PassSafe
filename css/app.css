@@ -421,7 +421,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .prehled-sync { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .filtr-problem { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 14%, var(--panel)); }
 .filtr-problem .btn { margin-left: auto; }
-@media (max-width: 899px) { .prehled { grid-template-columns: 1fr; padding: 12px 12px 90px; } .prehled-dlazdice-mrizka { gap: 6px; } .prehled-dlazdice b { font-size: 20px; } }
+@media (max-width: 899px) { .prehled { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 90px; } .prehled-dlazdice-mrizka { gap: 6px; } .prehled-dlazdice b { font-size: 20px; } }
 
 /* „Živý“ vzhled: sklo, záře akcentu, jemné animace (zapíná se v Nastavení) */
 :root[data-efekty="zive"] body::before { content: ""; position: fixed; inset: -20%; z-index: -2; pointer-events: none;
@@ -782,3 +782,10 @@ details[open] > summary::before { transform: rotate(90deg); }
 .propojeni-sipka { color: var(--text-2); display: grid; }
 .propojeni-seznam:empty { display: none; }
 .propojeni-vyber { max-height: 50vh; overflow: auto; margin-top: 10px; }
+
+/* značky v seznamu: propojení a přílohy */
+.polozka-znacky { margin-left: auto; flex: none; display: flex; align-items: center; gap: 6px; padding-left: 6px; }
+.polozka-znacky > span { display: grid; }
+
+/* aplikace se nezvětšuje dvěma prsty ani dvojklepnutím (2.7.13) */
+html { touch-action: pan-x pan-y; }

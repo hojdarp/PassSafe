@@ -18,11 +18,22 @@
   const redirectUri = () => new URL('oauth.html', location.href).href.split('#')[0].split('?')[0];
   const clientId = async () => C.googleClientId || ((await U.nastaveni()).googleClientId || '');
 
+  // Token se čte i z úložiště (sdílené mezi okny): když ho obnovilo jiné okno PassSAFE, platí i tady.
   async function nactiToken() {
-    if (token) return token;
+    if (token && token.exp > Date.now() + 60000) return token;
     const t = await U.hodnota('gtoken');
     if (t && t.exp > Date.now() + 60000) token = t;
     return token;
+  }
+  // Krátký záznam o přihlašování a synchronizaci (jen v zařízení, bez tokenů) – pro hledání chyb.
+  let zaznamy = null;
+  async function zaznam(text) {
+    try {
+      if (!zaznamy) zaznamy = (await U.hodnota('synclog')) || [];
+      zaznamy.push(new Date().toLocaleString('cs-CZ') + ' ' + text);
+      if (zaznamy.length > 40) zaznamy = zaznamy.slice(-40);
+      await U.nastavHodnotu('synclog', zaznamy);
+    } catch (e) { /* nic */ }
   }
   async function maToken() { const t = await nactiToken(); return !!(t && t.exp > Date.now() + 60000); }
   async function odhlas() { token = null; await U.nastavHodnotu('gtoken', null); }
@@ -33,11 +44,24 @@
   }
 
   // Musí se volat přímo z kliknutí uživatele (jinak prohlížeč zablokuje okno).
-  // o.vybratUcet = nabídnout výběr účtu, o.hint = e-mail účtu, který se má použít
+  // o.vybratUcet = nabídnout výběr účtu, o.hint = e-mail účtu, který se má použít,
+  // o.tichy = nejdřív bez otázek (prompt=none): u známého účtu se okno samo zavře; když Google něco
+  // potřebuje potvrdit, stejné okno pokračuje běžným přihlášením.
+  let probiha = null;
   function prihlas(o) {
+    if (probiha) return probiha;
     o = o || {};
+    zaznam('přihlášení Google start' + (o.tichy ? ' (tiše)' : '') + (o.vybratUcet ? ' (výběr účtu)' : ''));
+    probiha = prihlasOkno(o);
+    const konec = () => { probiha = null; };
+    probiha.then(() => { zaznam('přihlášení Google OK'); konec(); }, (e) => { zaznam('přihlášení Google chyba: ' + (e && e.message)); konec(); });
+    return probiha;
+  }
+  const TICHE_CHYBY = ['interaction_required', 'login_required', 'consent_required', 'account_selection_required'];
+  function prihlasOkno(o) {
     if (window.PS_Nativ) return prihlasNativne(o);
-    const state = nahodne();
+    const tichy = !!(o.tichy && o.hint && !o.vybratUcet);
+    const state = (tichy ? 't' : 'v') + nahodne();
     const okno = window.open('about:blank', 'passsafe-google', 'width=500,height=650');
     if (!okno) return Promise.reject(new Error('OKNO_ZABLOKOVANO'));
     return clientId().then((cid) => {
@@ -45,7 +69,9 @@
       const par = { client_id: cid, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPE, include_granted_scopes: 'true', state };
       if (o.vybratUcet) par.prompt = 'select_account';
       else if (o.hint) par.login_hint = o.hint;
-      okno.location.href = AUTH + '?' + new URLSearchParams(par).toString();
+      const adresa = (p) => AUTH + '?' + new URLSearchParams(p).toString();
+      okno.location.href = adresa(tichy ? Object.assign({ prompt: 'none' }, par) : par);
+      let ticheKolo = tichy, odbytaChyba = 0;
       return new Promise((res, rej) => {
         const kanal = 'BroadcastChannel' in window ? new BroadcastChannel(KANAL) : null;
         let hotovo = false;
@@ -59,6 +85,14 @@
         };
         const zpracuj = async (d) => {
           if (!d || d.typ !== 'passsafe-oauth' || d.state !== state) return;
+          if (d.cas && d.cas === odbytaChyba) return; // stejná zpráva přišla víc cestami (okno, kanál, úložiště)
+          if (d.error && ticheKolo && TICHE_CHYBY.includes(d.error)) {
+            odbytaChyba = d.cas;
+            zaznam('tiché přihlášení: ' + d.error + ' → běžné');
+            ticheKolo = false; // Google chce něco potvrdit → běžné přihlášení ve stejném okně
+            try { okno.location.href = adresa(par); } catch (e) { return konec(rej, new Error('OKNO_ZAVRENO')); }
+            return;
+          }
           if (d.error) return konec(rej, new Error(d.error === 'access_denied' ? 'ZAMITNUTO' : d.error));
           if ((d.scope || '').indexOf(SCOPE) === -1) return konec(rej, new Error('CHYBI_OPRAVNENI'));
           token = { access: d.access_token, exp: Date.now() + (Number(d.expires_in) || 3600) * 1000 };
@@ -236,6 +270,10 @@
   }
 
   // synchronní kontrola tokenu v paměti (kvůli otevření přihlašovacího okna přímo z kliknutí)
-  const tokenTed = () => !!(token && token.exp > Date.now() + 60000);
-  window.PS_Disk = { zalohuj, prihlas, odhlas, maToken, tokenTed, najdiSoubor, stahniId, meta, ucet, backend, clientId, redirectUri, SOUBOR, SLOZKA };
+  // rezerva = kolik ms má token ještě platit
+  const tokenTed = (rezerva) => !!(token && token.exp > Date.now() + (rezerva || 60000));
+  const prihlasuje = () => !!probiha;
+  const cekej = () => (probiha || Promise.resolve()).catch(() => {});
+  nactiToken().catch(() => {}); // token z minula do paměti (kvůli tokenTed hned po startu)
+  window.PS_Disk = { zalohuj, prihlas, prihlasuje, cekej, zaznam, odhlas, maToken, tokenTed, najdiSoubor, stahniId, meta, ucet, backend, clientId, redirectUri, SOUBOR, SLOZKA };
 })();
