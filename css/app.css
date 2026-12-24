@@ -800,5 +800,6 @@ html { touch-action: pan-x pan-y; }
   .kat-seznam .btn.ikonove, .pole-def .btn.ikonove { min-width: 40px; }
   .radek-info .razeni.vyber-tl { width: auto; padding: 0 4px; }
   #pocet-vysledku:empty { display: none; }
+  #pocet-vysledku:empty + .vybrat-tl { margin-left: 0; }
 }
 :root[data-theme="light"] #pozadi[data-mod="seznam"], :root[data-tema^="s-"] #pozadi[data-mod="seznam"] { opacity: .035; }
