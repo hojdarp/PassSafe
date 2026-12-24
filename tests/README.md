@@ -6,8 +6,9 @@ Testy jedou proti napodobenému Google Disku (`server.js`), skutečný účet an
 npm i -D playwright        # jednou, včetně prohlížeče: npx playwright install chromium
 node tests/server.js &     # aplikace + falešný Disk na http://localhost:8765
 node tests/e2e.js          # testy PC i mobilu, snímky do tests/vystup/
+node tests/audit.js        # opravy z auditu 2.7.14 (na čerstvě spuštěném serveru)
 ```
 
-Falešný Disk si pamatuje stav, před každým během ho proto spusť znovu.
+Jiný port nastaví proměnná PORT (pro server i testy). Falešný Disk si pamatuje stav, před každým během ho proto spusť znovu.
 
 Výsledek: řádky `OK …` a případné `FAIL …`. Hlášky 401 v konzoli jsou očekávané (test vypršení přihlášení).

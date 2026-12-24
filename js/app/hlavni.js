@@ -89,6 +89,9 @@ const naplanujNahoru = () => { cancelAnimationFrame(nahoruCeka); nahoruCeka = re
 window.addEventListener('resize', naplanujNahoru);
 document.addEventListener('toggle', naplanujNahoru, true);
 
+// kulaté + na mobilu (seznam i Přehled)
+const tlFab = () => h('button', { class: 'fab', 'aria-label': L('Přidat položku'), onclick: () => novaPolozka() }, ik('plus', 28));
+
 function navDolni() {
   return h('div', { class: 'nav-dolni' }, S.sekce === 'prehled' ? null : tlZpet(),
     h('button', { class: 'btn nav-nahoru', title: L('Nahoru'), 'aria-label': L('Nahoru'), onclick: (e) => nahoru(e.currentTarget) }, ik('up', 18), h('span', null, L('Nahoru'))));
@@ -104,17 +107,17 @@ function vykresli() {
     h('div', { class: 'bocni-nadpis' }, L('Kategorie')),
     h('button', {
       class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.typ === 'vse' && !S.filtr.fav ? ' aktivni' : ''),
-      onclick: () => { S.sekce = 'trezor'; S.filtr.typ = 'vse'; S.filtr.fav = false; S.vybrana = null; vykresli(); }
+      onclick: () => { S.sekce = 'trezor'; S.filtr.typ = 'vse'; S.filtr.fav = false; S.filtr.stitek = null; S.filtr.problem = null; S.vybrana = null; vykresli(); }
     }, ik('lock', 18), L('Vše'), h('span', { class: 'pocet' }, polozky.length || '')),
     h('button', {
       class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.fav ? ' aktivni' : ''),
-      onclick: () => { S.sekce = 'trezor'; S.filtr.typ = 'vse'; S.filtr.fav = true; S.vybrana = null; vykresli(); }
+      onclick: () => { S.sekce = 'trezor'; S.filtr.typ = 'vse'; S.filtr.fav = true; S.filtr.problem = null; S.vybrana = null; vykresli(); }
     }, ik('star', 18), L('Oblíbené'), h('span', { class: 'pocet' }, polozky.filter((p) => p.fav).length || '')),
     Kat.seznam().map((k) => {
       const pocet = polozky.filter((p) => p.type === k.id).length;
       return h('button', {
         class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.typ === k.id && !S.filtr.fav ? ' aktivni' : ''),
-        onclick: () => { S.sekce = 'trezor'; S.filtr.typ = k.id; S.filtr.fav = false; S.vybrana = null; vykresli(); }
+        onclick: () => { S.sekce = 'trezor'; S.filtr.typ = k.id; S.filtr.fav = false; S.filtr.problem = null; S.vybrana = null; vykresli(); }
       }, ik(k.ikona, 18), L(k.nazev), h('span', { class: 'pocet' }, pocet || ''));
     }),
     h('button', { class: 'nav-pol male' + (S.sekce === 'kos' ? ' aktivni' : ''), onclick: () => jdi('kos') }, ik('trash', 18), L('Koš')),
@@ -139,13 +142,14 @@ function vykresli() {
   } else {
     if (S.sekce !== 'prehled') obsah.prepend(h('div', { class: 'nav-horni' }, tlZpet()));
     obsah.append(navDolni());
+    if (S.sekce === 'prehled') obsah.append(tlFab());
   }
 
   const spodni = h('nav', { class: 'spodni', 'aria-label': L('Navigace') },
     [...NAV.filter((n) => n.id !== 'generator')].flatMap((n) => n.id === 'nastaveni' ? [{ id: 'oblibene', txt: L('Oblíbené'), ik: 'star' }, n] : [n]).map((n) => {
       const akt = n.id === 'oblibene' ? S.sekce === 'trezor' && S.filtr.fav : S.sekce === n.id && !(n.id === 'trezor' && S.filtr.fav) || (n.id === 'trezor' && S.sekce === 'kos');
-      const klik = n.id === 'oblibene' ? () => { jdi('trezor'); S.filtr.typ = 'vse'; S.filtr.fav = true; vykresli(); }
-        : n.id === 'trezor' ? () => { jdi('trezor'); if (S.filtr.fav) { S.filtr.fav = false; vykresli(); } } : () => jdi(n.id);
+      const klik = n.id === 'oblibene' ? () => { jdi('trezor'); S.filtr.typ = 'vse'; S.filtr.fav = true; S.filtr.problem = null; vykresli(); }
+        : n.id === 'trezor' ? () => { jdi('trezor'); if (S.filtr.fav || S.filtr.problem) { S.filtr.fav = false; S.filtr.problem = null; vykresli(); } } : () => jdi(n.id);
       return h('button', { class: 'spodni-pol' + (akt ? ' aktivni' : ''), onclick: klik }, ik(n.ik, 22), h('span', null, n.txt));
     }));
 
@@ -206,7 +210,7 @@ function analyzaBezpecnosti(polozky) {
   const podleHesla = new Map();
   for (const p of sHeslem) {
     if (G.odhad(p.f.Password) < 50) slabe.add(p.id);
-    if (p.modified && Date.now() - p.modified > ROK) stare.add(p.id);
+    if (p.hesloOd && Date.now() - p.hesloOd > ROK) stare.add(p.id);
     const a = podleHesla.get(p.f.Password) || []; a.push(p.id); podleHesla.set(p.f.Password, a);
   }
   for (const ids of podleHesla.values()) if (ids.length > 1) ids.forEach((id) => opak.add(id));
@@ -337,9 +341,9 @@ function sekceTrezor(polozky) {
     oninput: (e) => { S.filtr.q = e.target.value; prekresliSeznam(polozky); }
   });
   const cipy = h('div', { class: 'cipy mobil-jen', role: 'toolbar', 'aria-label': L('Filtr kategorie') },
-    h('button', { class: 'cip' + (S.filtr.typ === 'vse' && !S.filtr.fav ? ' aktivni' : ''), onclick: () => { S.filtr.typ = 'vse'; S.filtr.fav = false; vykresli(); } }, L('Vše')),
+    h('button', { class: 'cip' + (S.filtr.typ === 'vse' && !S.filtr.fav ? ' aktivni' : ''), onclick: () => { S.filtr.typ = 'vse'; S.filtr.fav = false; S.filtr.problem = null; vykresli(); } }, L('Vše')),
     h('button', { class: 'cip' + (S.filtr.fav ? ' aktivni' : ''), onclick: () => { S.filtr.fav = !S.filtr.fav; vykresli(); } }, ik('star', 14), L('Oblíbené')),
-    Kat.seznam().map((k) => h('button', { class: 'cip' + (S.filtr.typ === k.id ? ' aktivni' : ''), onclick: () => { S.filtr.typ = S.filtr.typ === k.id ? 'vse' : k.id; vykresli(); } }, ik(k.ikona, 14), L(k.nazev)))
+    Kat.seznam().map((k) => h('button', { class: 'cip' + (S.filtr.typ === k.id ? ' aktivni' : ''), onclick: () => { S.filtr.typ = S.filtr.typ === k.id ? 'vse' : k.id; S.filtr.problem = null; vykresli(); } }, ik(k.ikona, 14), L(k.nazev)))
   );
   const stitky = S.trezor.stitky();
   const stitkyEl = stitky.length ? h('div', { class: 'cipy stitky', 'aria-label': L('Štítky') },
@@ -364,8 +368,7 @@ function sekceTrezor(polozky) {
       h('div', { class: 'radek-info' }, h('span', { id: 'pocet-vysledku' }, filtrAktivni() ? pocetText(vysledky.length) : ''),
         h('button', { class: 'btn male vybrat-tl' + (S.vyber ? ' aktivni' : ''), onclick: () => { S.vyber = S.vyber ? null : new Set(); S.vybrana = null; vykresli(); } }, ik('check', 16), S.vyber ? L('Zrušit výběr') : L('Vybrat')), razeni),
       hromadnaLista(vysledky)),
-    seznam,
-    h('button', { class: 'fab', 'aria-label': L('Přidat položku'), onclick: () => novaPolozka() }, ik('plus', 28)));
+    seznam, tlFab());
 
   const detail = h('section', { class: 'sloupec-detail' }, S.vybrana ? detailPolozky(S.vybrana) : prazdnyDetail(polozky.length));
   return h('div', { class: 'obsah dva-sloupce' }, sloupec, detail);

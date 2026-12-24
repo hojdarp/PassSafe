@@ -1,6 +1,7 @@
 package cz.hojdar.passsafe;
 
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
@@ -16,6 +17,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativPlugin.class);
         super.onCreate(savedInstanceState);
+        // V přehledu spuštěných aplikací se neukazuje obsah trezoru (Android 13+). Snímky obrazovky fungují dál.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false);
         // Barva pruhů za stavovým řádkem a spodní lištou telefonu (obsah aplikace je od nich odsazený).
         View obal = (View) getBridge().getWebView().getParent();
         if (obal != null) obal.setBackgroundColor(Color.parseColor("#141417"));

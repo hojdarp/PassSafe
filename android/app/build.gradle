@@ -8,7 +8,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode Integer.parseInt(System.getenv("PS_VERSION_CODE") ?: "1")
-        versionName "2.7.14"
+        versionName "2.7.15"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -24,6 +24,15 @@ android {
             keyAlias 'passsafe'
             keyPassword 'passsafe-test'
         }
+        // Tajný klíč: soubor a hesla jen z proměnných prostředí (GitHub Secrets), nikdy v repozitáři.
+        if (System.getenv('PS_KEYSTORE')) {
+            ostry {
+                storeFile file(System.getenv('PS_KEYSTORE'))
+                storePassword System.getenv('PS_KEYSTORE_HESLO')
+                keyAlias 'passsafe'
+                keyPassword System.getenv('PS_KEYSTORE_HESLO')
+            }
+        }
     }
     buildTypes {
         debug {
@@ -31,6 +40,7 @@ android {
         }
         release {
             minifyEnabled false
+            signingConfig System.getenv('PS_KEYSTORE') ? signingConfigs.ostry : signingConfigs.test
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }

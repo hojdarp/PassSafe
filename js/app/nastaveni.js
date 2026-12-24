@@ -24,11 +24,28 @@ function sekceKos() {
 }
 
 // ---------------- zálohy
-function stahni(bytes, jmeno) {
+// Vrátí true, když se soubor opravdu uložil (nebo ho prohlížeč začal stahovat).
+async function stahni(bytes, jmeno) {
+  if (window.PS_Nativ) {
+    // mobilní aplikace: stahování jako v prohlížeči nefunguje, soubor uloží systémové okno „Uložit jako“
+    try {
+      const data = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => rej(r.error);
+        r.readAsDataURL(new Blob([bytes]));
+      });
+      await venku(() => window.PS_Nativ.ulozSoubor({ jmeno, data }));
+      return true;
+    } catch (e) {
+      if (e.code === 'ZRUSENO') toast(L('Uložení zrušeno')); else toast(L('Soubor se nepodařilo uložit: ') + (e.message || e.code), 'chyba');
+      return false;
+    }
+  }
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
   const a = h('a', { href: url, download: jmeno });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return true;
 }
 
 async function exportCSV() {
@@ -50,7 +67,7 @@ async function exportCSV() {
   const pole = (v) => { v = String(v == null ? '' : v); return /[";\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   const csv = '\ufeff' + [sloupce.map(pole).join(';')].concat(radky.map((r) => sloupce.map((c) => pole(r[c])).join(';'))).join('\r\n');
   const d = new Date(), dva = (n) => String(n).padStart(2, '0');
-  stahni(new TextEncoder().encode(csv), `PassSAFE-export-${d.getFullYear()}-${dva(d.getMonth() + 1)}-${dva(d.getDate())}-NESIFROVANE.csv`);
+  if (!(await stahni(new TextEncoder().encode(csv), `PassSAFE-export-${d.getFullYear()}-${dva(d.getMonth() + 1)}-${dva(d.getDate())}-NESIFROVANE.csv`))) return;
   toast(L('Export stažen. Po použití soubor smaž.'));
 }
 
@@ -59,7 +76,7 @@ async function exportuj() {
   const bytes = await S.trezor.uloz();
   const d = new Date();
   const jmeno = `PassSAFE-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.kdbx`;
-  stahni(bytes, jmeno);
+  if (!(await stahni(bytes, jmeno))) return;
   await U.oznacZalohu();
   toast(L('Záloha stažena: ') + jmeno);
 }
@@ -74,16 +91,19 @@ async function historieVerzi() {
       h('span', { class: 'drobne' }, Math.round(z.bytes.byteLength / 1024 * 10) / 10 + ' kB'),
       h('button', { class: 'btn male', onclick: () => stahni(z.bytes, `PassSAFE-verze-${new Date(z.cas).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.kdbx`) }, L('Stáhnout')),
       i > 0 ? h('button', { class: 'btn male', onclick: async () => {
-        if (!(await potvrd(L('Obnovit tuto verzi?'), L('Trezor vrátím do stavu z {0}. Současný stav zůstane v historii.', datum(z.cas, true)), L('Obnovit')))) return;
+        if (!(await potvrd(L('Obnovit tuto verzi?'), L('Obsah vrátím do stavu z {0}. Později přidané položky přesunu do koše, hlavní heslo zůstane současné.', datum(z.cas, true)), L('Obnovit')))) return;
         const heslo = await zeptejHeslo(L('Heslo této verze'), L('Zadej hlavní heslo, které platilo v té době.'));
         if (heslo == null) return;
         let t;
         try { t = await Trezor.otevri(z.bytes, heslo); } catch (e) { toast(L('Špatné heslo'), 'chyba'); return; }
-        // obnovená verze se sloučí s Diskem jako nová změna; když se liší heslo, otisk se vypne
-        S.trezor = t;
-        S.trezor.nactiKategorie();
-        if (Bio) Bio.vypni().catch(() => {});
-        if (syncZapnuto()) await ulozSync({ verze: '__obnoveno__', spinavy: true });
+        if (S.trezor.stejnyTrezor(t)) S.trezor.obnovZe(t);
+        else {
+          // verze jiného trezoru (před nahrazením): vymění se celý; když se liší heslo, otisk se vypne
+          S.trezor = t;
+          S.trezor.nactiKategorie();
+          if (Bio) Bio.vypni().catch(() => {});
+          if (syncZapnuto()) await ulozSync({ verze: '__obnoveno__', spinavy: true });
+        }
         d.close(); S.vybrana = null; await uloz(); vykresli(); toast(L('Verze obnovena'));
       } }, L('Obnovit')) : null))),
     h('div', { class: 'akce' }, h('button', { class: 'btn', onclick: () => d.close() }, L('Zavřít')))), { cls: 'siroky' });
@@ -105,6 +125,7 @@ function zmenaHesla() {
       if (!(await overHeslo(a.value))) { chyba.textContent = L('Současné heslo nesouhlasí.'); return; }
       if (b.value.length < 10) { chyba.textContent = L('Nové heslo musí mít alespoň 10 znaků.'); return; }
       if (b.value !== c.value) { chyba.textContent = L('Nová hesla se neshodují.'); return; }
+      if (!(await potvrdSlabeHlavni(b.value))) return;
       if (syncZapnuto()) await synchronizuj().catch(() => {});
       await S.trezor.zmenHeslo(b.value);
       await uloz();
@@ -114,6 +135,7 @@ function zmenaHesla() {
       d.close();
       toast(L('Hlavní heslo změněno.') + (bylBio ? L(' Otisk prstu zapni znovu v Nastavení.') : ''));
       vykresli();
+      await uklidPoZmeneHesla();
     }
   },
   h('h2', null, L('Změnit hlavní heslo')),
@@ -124,6 +146,26 @@ function zmenaHesla() {
   chyba,
   h('div', { class: 'akce' }, h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, L('Zrušit')), h('button', { type: 'submit', class: 'btn primarni' }, L('Změnit')))));
   a.focus();
+}
+
+// Starší kopie trezoru (v zařízení i na Disku) jdou dál otevřít starým hlavním heslem.
+async function uklidPoZmeneHesla() {
+  const v = await volba(L('Smazat starší kopie se starým heslem?'), syncZapnuto()
+    ? L('Starší verze v tomto zařízení a zálohy na Google Disku jde dál otevřít starým heslem. Když ho mohl někdo zjistit, smaž je. Smažou se natrvalo, hned se vytvoří nová záloha.')
+    : L('Starší verze v tomto zařízení jde dál otevřít starým heslem. Když ho mohl někdo zjistit, smaž je. Smažou se natrvalo.'), [
+    ['smazat', L('Smazat starší kopie'), 'nebezpeci'], [null, L('Nechat')]]);
+  if (v !== 'smazat' || !S.trezor) return;
+  await S.ukladani;
+  await U.smazStarsiVerze();
+  if (!syncZapnuto()) { toast(L('Starší kopie smazané')); return; }
+  try {
+    await synchronizuj();
+    // dokud nové heslo není na Disku, zálohy se nemažou
+    if (S.sync.spinavy || !S.sync.fileId) throw new Error(L('nové heslo ještě není na Disku'));
+    const chyby = await Disk.smazStareKopie(await S.trezor.uloz(), S.sync.fileId);
+    await ulozSync({ zalohaDisk: Date.now() });
+    toast(chyby ? L('Některé kopie na Disku se nepodařilo smazat ({0})', chyby) : L('Starší kopie smazané, i na Google Disku'), chyby ? 'chyba' : undefined);
+  } catch (e) { toast(L('V zařízení smazáno, na Disku ne: ') + textChybyGoogle(e), 'chyba'); }
 }
 
 function zachrannyList() {
@@ -469,8 +511,9 @@ function sekceNastaveni() {
         h('button', { class: 'btn', onclick: historieVerzi }, ik('history', 18), L('Historie verzí')),
         h('button', { class: 'btn', onclick: () => importInp.click() }, ik('upload', 18), L('Otevřít soubor .kdbx…')), importInp),
       h('h3', null, L('Záchranný list')),
-      h('p', { class: 'drobne' }, L('Vytiskni list, rukou na něj napiš hlavní heslo a ulož ho doma.')),
-      h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zachrannyList }, ik('print', 18), L('Vytisknout záchranný list')))),
+      h('p', { class: 'drobne' }, window.PS_Nativ ? L('Z mobilní aplikace tisknout nejde. List vytiskneš na PC ve webové verzi PassSAFE na stejném místě v Nastavení.')
+        : L('Vytiskni list, rukou na něj napiš hlavní heslo a ulož ho doma.')),
+      window.PS_Nativ ? null : h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: zachrannyList }, ik('print', 18), L('Vytisknout záchranný list')))),
     h('section', { class: 'karta' }, h('h2', null, L('Import z jiného správce hesel')),
       h('p', { class: 'drobne' }, L('Načte soubory CSV (aWallet, Chrome, Bitwarden, LastPass, KeePass…). U každého sloupce si vybereš, kam patří. Položky se přidají k současnému trezoru.')),
       h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: () => csvInp.click() }, ik('upload', 18), L('Importovat z CSV…')), csvInp)),
@@ -480,7 +523,7 @@ function sekceNastaveni() {
 
     trezor: () => [h('section', { class: 'karta' }, h('h2', null, L('Tento trezor')),
       h('p', { class: 'drobne' }, L('Formát KDBX {0}', S.trezor.db.header.versionMajor + '.' + S.trezor.db.header.versionMinor) + ` · ${pocetText(S.trezor.polozky(false).length)} · PassSAFE ${VERZE} · `,
-        h('a', { href: 'soukromi.html', target: '_blank', rel: 'noopener' }, L('Zásady ochrany soukromí'))),
+        h('button', { type: 'button', class: 'odkaz', onclick: ukazSoukromi }, L('Zásady ochrany soukromí'))),
       h('div', { class: 'akce vlevo' }, h('button', { class: 'btn', onclick: ukazZmeny }, ik('history', 18), L('Co je nového (seznam změn)')))),
     h('section', { class: 'karta' }, h('h2', null, L('Kompatibilní s KeePass')),
       h('p', { class: 'drobne' }, L('Trezor se ukládá ve standardním formátu KDBX 4, stejném jako KeePass. Nejsi tak vázaný na tuto aplikaci: soubor otevřeš stejným hlavním heslem i v KeePassXC (Windows, Mac, Linux), KeePassDX (Android) nebo Strongboxu (iPhone).')),
@@ -515,14 +558,24 @@ function sekceNastaveni() {
         ik('next', 18)))));
   }
   return h('div', { class: 'obsah jeden-sloupec' },
-    h('div', { class: 'nast-drobecky' },
-      h('button', { class: 'odkaz', onclick: () => { S.nastSekce = null; vykresli(); } }, L('Nastavení')), h('span', null, '›'), h('b', null, akt[1])),
     h('div', { class: 'nast-zalozky', role: 'tablist', 'aria-label': L('Oblasti nastavení') }, OBLASTI.filter((o) => o[0] !== 'trezor').map(([id, t, ikona]) => h('button', {
       class: 'nast-zalozka' + (id === akt[0] ? ' aktivni' : ''), role: 'tab', 'aria-selected': String(id === akt[0]),
       onclick: () => { S.nastSekce = id; vykresli(); }
     }, ik(ikona, 18), h('span', null, KRATKE[id] || t)))),
-    h('h1', { class: 'nast-titulek' }, akt[1]),
+    // název oblasti už nese vybraná záložka; O trezoru záložku nemá
+    h('h1', { class: 'nast-titulek' + (akt[0] === 'trezor' ? '' : ' jen-ctecka') }, akt[1]),
     SEKCE[akt[0]]());
+}
+
+// zásady soukromí v okně aplikace (samostatná stránka by v mobilu aplikaci nahradila)
+async function ukazSoukromi() {
+  let telo;
+  try {
+    const r = await fetch('soukromi.html', { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status);
+    telo = new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('main .karta');
+  } catch (e) { toast(L('Zásady se nepodařilo načíst'), 'chyba'); return; }
+  const d = dialog(h('div', { class: 'dlg-telo' }, h('div', { class: 'zmeny soukromi' }, Array.from(telo.childNodes, (x) => document.importNode(x, true))),
+    h('div', { class: 'akce' }, h('button', { class: 'btn primarni', onclick: () => d.close() }, L('Zavřít')))));
 }
 
 // seznam změn z CHANGELOG.md (jednoduchý převod: ## nadpis, - odrážka)

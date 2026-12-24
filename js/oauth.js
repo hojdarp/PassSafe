@@ -9,8 +9,9 @@
   };
   try { if ('BroadcastChannel' in window) { const k = new BroadcastChannel('passsafe-oauth'); k.postMessage(data); k.close(); } } catch (e) { /* nic */ }
   try { if (window.opener) window.opener.postMessage(data, location.origin); } catch (e) { /* nic */ }
-  // záložní cesta (např. Android, kde se přihlášení otevře v jiném okně)
-  try { localStorage.setItem('passsafe-oauth', JSON.stringify(data)); setTimeout(() => localStorage.removeItem('passsafe-oauth'), 15000); } catch (e) { /* nic */ }
+  // záložní cesta (např. Android, kde se přihlášení otevře v jiném okně): data nese událost „storage“,
+  // v úložišti token nezůstane
+  try { localStorage.setItem('passsafe-oauth', JSON.stringify(data)); localStorage.removeItem('passsafe-oauth'); } catch (e) { /* nic */ }
   // tiché ověření (state začíná „t“): Google chce něco potvrdit, aplikace v tomto okně otevře přihlášení
   if (data.error && /^t/.test(data.state || '') && ['interaction_required', 'login_required', 'consent_required', 'account_selection_required'].includes(data.error)) {
     document.getElementById('zprava').textContent = 'Pokračuji k přihlášení Google…';

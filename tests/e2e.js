@@ -1,6 +1,6 @@
 const { chromium, devices } = require('playwright');
 const SH = require('path').join(__dirname, 'vystup') + '/'; require('fs').mkdirSync(SH, { recursive: true });
-const URL0 = 'http://localhost:8765/';
+const URL0 = `http://localhost:${process.env.PORT || 8765}/`;
 const CID = '123-test.apps.googleusercontent.com';
 const HESLO = 'Velmi-Tajne-Heslo-42';
 const ok = (c, t) => { console.log((c ? 'OK   ' : 'FAIL ') + t); if (!c) process.exitCode = 1; };
@@ -536,7 +536,7 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   await p.screenshot({ path: SH + 'pc-nast-zabezpeceni.png' });
   await p.click('.nast-zalozka:has-text("Zálohy")'); await p.click('.nav-horni .nav-zpet'); await p.waitForTimeout(300);
   ok(await p.locator('.nast-zalozka.aktivni:has-text("Ochrana")').count() === 1, 'Zpět mezi oblastmi');
-  await p.click('.nast-drobecky .odkaz');
+  await p.click('.nav-horni .nav-zpet');
   ok(await p.locator('.nast-oblast').count() === 5, 'drobečková navigace zpět na rozcestník');
 
   // navigace na mobilu

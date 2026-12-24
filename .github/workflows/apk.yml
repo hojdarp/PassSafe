@@ -17,15 +17,20 @@ jobs:
       - name: Sestavit APK
         env:
           PS_VERSION_CODE: ${{ github.run_number }}
+          PS_KEYSTORE_B64: ${{ secrets.PS_KEYSTORE_B64 }}
+          PS_KEYSTORE_HESLO: ${{ secrets.PS_KEYSTORE_HESLO }}
         run: |
           set -o pipefail
+          # bez tajného klíče se podepíše testovacím (ostré sestavení, ale jen k ruční instalaci)
+          if [ -n "$PS_KEYSTORE_B64" ]; then echo "$PS_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ostry.keystore"; export PS_KEYSTORE="$RUNNER_TEMP/ostry.keystore"; fi
+          unset PS_KEYSTORE_B64
           echo "ANDROID_HOME=$ANDROID_HOME" | tee "$GITHUB_WORKSPACE/build.log"
-          { npm ci && npm run android && cd android && chmod +x gradlew && ./gradlew --no-daemon --stacktrace assembleDebug; } 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
+          { npm ci && npm run android && cd android && chmod +x gradlew && ./gradlew --no-daemon --stacktrace assembleRelease; } 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
       - name: Zveřejnit APK jako vydání
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk PassSAFE-test.apk
+          cp android/app/build/outputs/apk/release/app-release.apk PassSAFE-test.apk
           TAG="apk-test-${{ github.run_number }}"
           gh release create "$TAG" PassSAFE-test.apk --target "${{ github.sha }}" --prerelease \
             --title "PassSAFE testovací APK ${{ github.run_number }}" \

@@ -4,6 +4,7 @@ const ROOT = require('path').resolve(__dirname, '..');
 const PORT = +process.env.PORT || 8765;
 const TYPY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm' };
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+let pomalu = 0; // zdržení statických souborů v ms (pomalý NAS)
 let tokeny = {};            // token -> účet
 let ticheChyba = ''; // co Google vrátí na prompt=none (prázdné = token bez otázek)
 let ucetVyber = 'a@test.cz'; // co „vybere“ uživatel při prompt=select_account
@@ -22,6 +23,7 @@ http.createServer(async (req, res) => {
   // --- test ovládání
   if (p === '/test/ucet') { ucetVyber = u.query.u; return json(res, 200, { ok: 1 }); }
   if (p === '/test/tiche') { ticheChyba = u.query.chyba || ''; return json(res, 200, { ok: 1 }); }
+  if (p === '/test/pomalu') { pomalu = +u.query.ms || 0; return json(res, 200, { ok: 1 }); }
   if (p === '/test/expire') { tokeny = {}; return json(res, 200, { ok: 1 }); }
   if (p === '/test/stav') { const o = {}; for (const [k, d] of Object.entries(disky)) o[k] = Object.values(d.soubory).filter((f) => !f.trashed).map((f) => ({ name: f.name, version: f.version, size: f.data ? f.data.length : 0, parents: f.parents })); return json(res, 200, { disky: o, log }); }
   if (p === '/test/soubor') { const d = disk(u.query.u); const f = Object.values(d.soubory).find((x) => x.name === 'PassSAFE.kdbx'); if (!f) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'application/octet-stream' }); return res.end(f.data); }
@@ -73,6 +75,17 @@ http.createServer(async (req, res) => {
       if (u.query.alt === 'media') { res.writeHead(200, { 'Content-Type': 'application/octet-stream' }); return res.end(f.data); }
       return json(res, 200, meta(f));
     }
+    if (m && req.method === 'DELETE') {
+      const f = d.soubory[m[1]]; if (!f) return json(res, 404, { error: { code: 404, message: 'File not found' } });
+      delete d.soubory[m[1]]; log.push('delete ' + ucet + ' ' + f.name); res.writeHead(204, { 'Access-Control-Allow-Origin': '*' }); return res.end();
+    }
+    const rm = p.match(/^\/gapi\/drive\/v3\/files\/([^/]+)\/revisions(?:\/([^/]+))?$/);
+    if (rm) {
+      const f = d.soubory[rm[1]]; if (!f) return json(res, 404, { error: { code: 404, message: 'File not found' } });
+      f.revize = f.revize || Array.from({ length: f.version }, (_, i) => String(i + 1));
+      if (req.method === 'DELETE') { f.revize = f.revize.filter((x) => x !== rm[2]); log.push('delete-revize ' + ucet + ' ' + rm[2]); res.writeHead(204); return res.end(); }
+      return json(res, 200, { revisions: f.revize.map((id) => ({ id })) });
+    }
     if (m && req.method === 'PATCH') {
       const f = d.soubory[m[1]]; if (!f) return json(res, 404, { error: { code: 404, message: 'File not found' } });
       const b = JSON.parse((await telo(req)).toString() || '{}'); if (b.trashed) { f.trashed = true; log.push('trash ' + ucet + ' ' + f.name); }
@@ -102,6 +115,7 @@ http.createServer(async (req, res) => {
     return json(res, 400, { error: { code: 400, message: 'neznámé ' + req.method + ' ' + p } });
   }
   // --- statické soubory
+  if (pomalu) await new Promise((r) => setTimeout(r, pomalu));
   if (p === '/js/config.js') {
     res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' });
     return res.end(`window.PS_CONFIG = { googleClientId: '', googleAuthUrl: 'http://localhost:${PORT}/gauth', googleApi: 'http://localhost:${PORT}/gapi' };`);
