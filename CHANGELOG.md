@@ -2,6 +2,10 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.16 (27. 12. 2026)
+- Nastavení → Vzhled → Sada ikon: vedle výchozích ikon jde zvolit barevnou sadu z ChatGPT nebo futuristickou sadu z Blenderu.
+- Na výrazných barevných tlačítkách zůstávají jednobarevné ikony, aby byly dobře vidět.
+
 ## 2.7.15 (24. 12. 2026)
 Opravy z auditu aplikace.
 - Zabezpečení mobilní aplikace: hlavní heslo se už nezapisuje do systémového záznamu telefonu, APK je ostré sestavení (ne ladicí), Android nezálohuje data aplikace a v přehledu spuštěných aplikací není vidět obsah trezoru (Android 13+).

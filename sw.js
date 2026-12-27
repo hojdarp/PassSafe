@@ -1,5 +1,5 @@
 /* PassSAFE – service worker: aplikace funguje offline. Data trezoru tu nejsou, jen soubory aplikace. */
-const VERZE = 'passsafe-2.7.15';
+const VERZE = 'passsafe-2.7.16';
 const SOUBORY = [
   './', 'index.html', 'CHANGELOG.md', 'oauth.html', 'soukromi.html', 'css/app.css', 'manifest.webmanifest',
   'lib/kdbxweb.min.js', 'lib/argon2.umd.min.js', 'lib/capacitor.js', 'lib/qrcode.js', 'js/nativ.js',
@@ -11,7 +11,16 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERZE).then((c) => c.addAll(SOUBORY.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== VERZE).map((x) => caches.delete(x)))).then(() => self.clients.claim()));
+  e.waitUntil((async () => {
+    const nova = await caches.open(VERZE);
+    for (const k of (await caches.keys()).filter((x) => x !== VERZE)) {
+      // obrázkové ikony se ukládají, až když si je člověk zvolí: přenést, ať po aktualizaci nechybí bez připojení
+      const stara = await caches.open(k);
+      for (const r of await stara.keys()) if (r.url.includes('/img/ikony/')) await nova.put(r, await stara.match(r));
+      await caches.delete(k);
+    }
+    await self.clients.claim();
+  })());
 });
 // Server neodpověděl do 3 s → platí uložená kopie. Dalších 10 s se bere rovnou, ať se stránka neskládá ze dvou verzí.
 const LIMIT = 3000;

@@ -80,8 +80,21 @@
   const PRO_KATEGORIE = ['web', 'mail', 'ms', 'wifi', 'hw', 'game', 'note', 'card', 'custom', 'srv', 'cam', 'phone',
     'key', 'home', 'car', 'bank', 'cloud', 'shield', 'user', 'folder', 'cart', 'heart', 'work', 'lock'];
 
+  // Obrázkové sady ikon: img/ikony/<id>/<jméno>.webp. Výchozí sada (Remix) se kreslí z cest výše.
+  // Sada, která tu není, se v Nastavení nenabízí. Ikona bez obrázku (logo Google) zůstává výchozí.
+  const SADY = ['chatgpt', 'blender'];
+  let sada = '';
+  const adresa = (id, jmeno) => 'img/ikony/' + id + '/' + jmeno + '.webp';
+  // Přepne sadu a dopředu načte všechny její obrázky, ať fungují i bez připojení.
+  function nastavSadu(id) {
+    const nova = SADY.includes(id) ? id : '';
+    if (nova === sada) return;
+    sada = nova;
+    if (sada) for (const jmeno of Object.keys(R)) new Image().src = adresa(sada, jmeno);
+  }
+
   const NS = 'http://www.w3.org/2000/svg';
-  function svg(jmeno, velikost, cls) {
+  function svg(jmeno, velikost, cls, zeSady) {
     const s = document.createElementNS(NS, 'svg');
     const v = String(velikost || 20);
     s.setAttribute('width', v); s.setAttribute('height', v);
@@ -96,8 +109,18 @@
     const p = document.createElementNS(NS, 'path');
     p.setAttribute('d', r || P[jmeno]);
     s.appendChild(p);
+    const id = zeSady === undefined ? sada : zeSady;
+    if (id && R[jmeno]) {
+      // cesta zůstává pod obrázkem: použije se na barevných tlačítkách (app.css) a když se obrázek nenačte
+      const o = document.createElementNS(NS, 'image');
+      o.setAttribute('width', '24'); o.setAttribute('height', '24');
+      o.addEventListener('error', () => { o.remove(); s.classList.remove('ik-obr'); });
+      o.setAttribute('href', adresa(id, jmeno));
+      s.classList.add('ik-obr');
+      s.appendChild(o);
+    }
     return s;
   }
 
-  window.PS_Ikony = { svg, P, PRO_KATEGORIE };
+  window.PS_Ikony = { svg, P, PRO_KATEGORIE, SADY, nastavSadu };
 })();
