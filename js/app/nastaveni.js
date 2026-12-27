@@ -387,7 +387,7 @@ function radekOtisk() {
 
 function sekceNastaveni() {
   const n = S.nastaveni;
-  const zmen = async (k, v) => { n[k] = v; if (['motiv', 'temaD', 'temaS', 'pozadi', 'pozadiVolba', 'efekty'].includes(k)) pouzijMotiv(); if (k === 'zamekMin') restartZamku(); await U.ulozNastaveni(n); };
+  const zmen = async (k, v) => { n[k] = v; if (['motiv', 'temaD', 'temaS', 'pozadi', 'pozadiVolba', 'efekty', 'ikony'].includes(k)) pouzijMotiv(); if (k === 'zamekMin') restartZamku(); await U.ulozNastaveni(n); };
   const vyber = (k, moznosti, label) => h('label', { class: 'nast-radek' }, h('span', null, label),
     h('select', { class: 'inp male', onchange: (e) => zmen(k, isNaN(+e.target.value) ? e.target.value : +e.target.value) },
       moznosti.map(([v, t]) => h('option', { value: v, selected: n[k] === v }, t))));
@@ -452,6 +452,16 @@ function sekceNastaveni() {
       }, h('span', { class: 'schema-barva', style: 'background:' + bg, 'aria-hidden': 'true' },
         h('i', { style: 'background:' + panel }), h('i', { style: 'background:' + acc })), t)));
   };
+  const NAZVY_SAD = { '': L('Výchozí'), chatgpt: 'ChatGPT', blender: 'Blender' };
+  const vyberIkon = () => {
+    const akt = window.PS_Ikony.SADY.includes(n.ikony) ? n.ikony : '';
+    return h('div', { class: 'schemata', role: 'radiogroup', 'aria-label': L('Sada ikon') },
+      ['', ...window.PS_Ikony.SADY].map((id) => h('button', {
+        class: 'schema' + (akt === id ? ' aktivni' : ''), role: 'radio', 'aria-checked': String(akt === id),
+        onclick: async () => { await zmen('ikony', id); vykresli(); }
+      }, h('span', { class: 'sada-nahled', 'aria-hidden': 'true' },
+        ['web', 'mail', 'lock', 'key'].map((j) => window.PS_Ikony.svg(j, 24, '', id))), NAZVY_SAD[id] || id)));
+  };
   const rezim = h('div', { class: 'segment tri', role: 'radiogroup', 'aria-label': L('Světlý nebo tmavý režim') },
     [['auto', L('Podle zařízení')], ['light', L('Světlý')], ['dark', L('Tmavý')]].map(([v, t]) => h('button', {
       role: 'radio', 'aria-checked': String(n.motiv === v), class: n.motiv === v ? 'aktivni' : '',
@@ -476,7 +486,8 @@ function sekceNastaveni() {
       h('p', { class: 'drobne' }, L('V režimu „Podle zařízení“ se téma přepne samo podle toho, jestli má zařízení zapnutý tmavý vzhled.')),
       h('div', { class: 'nast-radek' }, h('span', null, L('Živý vzhled (sklo, záře, animace)')), prepinac(n.efekty !== false, (v) => zmen('efekty', v), L('Živý vzhled'))),
       h('div', { class: 'nast-radek' }, h('span', null, L('Obrázky na pozadí')), prepinac(n.pozadi !== false, (v) => zmen('pozadi', v), L('Obrázky na pozadí'))),
-      vyberPozadi())],
+      vyberPozadi()),
+      h('section', { class: 'karta' }, h('h2', null, L('Sada ikon')), vyberIkon())],
 
     zabezpeceni: () => [h('section', { class: 'karta' }, h('h2', null, L('Odemykání a zamykání')),
       radekOtisk(),

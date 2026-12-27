@@ -310,7 +310,7 @@ window.PS_JAZYKY.en = {
  "Podle zařízení": "System",
  "Světlý": "Light",
  "Tmavý": "Dark",
- "Barvy a režim": "Colors and mode",
+ "Barvy a režim": "Colors and mode", "Sada ikon": "Icon set", "Výchozí": "Default",
  "Režim": "Mode",
  "V režimu „Podle zařízení“ se téma přepne samo podle toho, jestli má zařízení zapnutý tmavý vzhled.": "In “System” mode the theme switches by itself depending on whether the device uses dark mode.",
  "Živý vzhled (sklo, záře, animace)": "Live look (glass, glow, animations)",
