@@ -36,11 +36,15 @@
   const Uloziste = {
     async nactiTrezor() { return get('trezor'); },
 
-    async ulozTrezor(bytes) {
+    // jen jedno okno PassSAFE v jednu chvíli čte a zapisuje společný trezor (uvnitř fn znovu nevolat)
+    zamek: (fn) => (navigator.locks ? navigator.locks.request('passsafe-uloziste', fn) : fn()),
+
+    // jenHistorie: současný trezor nechat být a verzi jen odložit do historie (hned za současnou)
+    async ulozTrezor(bytes, jenHistorie) {
       const zaznam = { bytes, cas: Date.now() };
-      await set('trezor', zaznam);
+      if (!jenHistorie) await set('trezor', zaznam);
       const h = (await get('historie')) || [];
-      h.unshift(zaznam);
+      h.splice(jenHistorie ? 1 : 0, 0, zaznam);
       // nejvýš 20 verzí a dohromady 30 MB (velké přílohy), dvě poslední se nechají vždy
       let soucet = 0;
       await set('historie', h.filter((z, i) => { soucet += z.bytes.byteLength; return i < 2 || (i < HISTORIE_MAX && soucet <= HISTORIE_BAJTU); }));
@@ -62,7 +66,14 @@
     async ulozNastaveni(n) { await set('nastaveni', n); },
 
     async syncStav() { return (await get('sync')) || {}; },
-    async ulozSyncStav(o) { await set('sync', o); },
+    // zachovatCekani: nesmazat značku neodeslaných změn, kterou zapsalo jiné okno
+    async ulozSyncStav(o, zachovatCekani) {
+      await tx('readwrite', (s) => {
+        if (!zachovatCekani) return s.put(o, 'sync');
+        const r = s.get('sync');
+        r.onsuccess = () => s.put(r.result && r.result.spinavy ? Object.assign({}, o, { spinavy: true }) : o, 'sync');
+      });
+    },
 
     // obecné hodnoty jen pro toto zařízení (token Google, otisk prstu…)
     hodnota: (k) => get(k),

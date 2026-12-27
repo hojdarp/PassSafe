@@ -6,6 +6,7 @@ Testy jedou proti napodobenému Google Disku (`server.js`), skutečný účet an
 npm i -D playwright        # jednou, včetně prohlížeče: npx playwright install chromium
 node tests/server.js &     # aplikace + falešný Disk na http://localhost:8765
 node tests/e2e.js          # testy PC i mobilu, snímky do tests/vystup/
+node tests/sync.js         # změny se neztratí a stav nelže (server si spouští sám)
 node tests/audit.js        # opravy z auditu 2.7.14 (na čerstvě spuštěném serveru)
 ```
 

@@ -2,6 +2,13 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.17 (27. 12. 2026)
+Spolehlivější odesílání změn na Google Disk.
+- Změna udělaná během běžící synchronizace nebo týdenní zálohy se odešle hned po ní, nečeká na další pokus.
+- „Synchronizováno“ se ukáže, jen když je opravdu všechno odeslané. Jinak je vidět „Změny čekají na odeslání“.
+- Když se aplikace zavře těsně po změně, změna se odešle při příštím otevření.
+- PassSAFE otevřený ve dvou oknech: změny z obou oken se sloučí, jedno už nepřepíše druhé.
+
 ## 2.7.16 (27. 12. 2026)
 - Nastavení → Vzhled → Sada ikon: vedle výchozích ikon jde zvolit barevnou sadu z ChatGPT nebo futuristickou sadu z Blenderu.
 - Na výrazných barevných tlačítkách zůstávají jednobarevné ikony, aby byly dobře vidět.
