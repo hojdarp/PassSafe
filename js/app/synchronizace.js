@@ -61,20 +61,70 @@ async function zamkni(zprava) {
 }
 
 // ------------------------------------------------------------ ukládání
+const textJineOkno = () => L('Trezor se změnil v jiném okně (jiné heslo nebo jiný trezor). Zamkni ho a znovu odemkni.');
+
+// Stejný trezor může být otevřený ve dvou oknech a obě ukládají na jedno místo. Když od našeho posledního
+// uložení zapsalo jiné okno, jeho změny se nejdřív sloučí sem, aby je další uložení nepřepsalo.
+// trezor.zaklad = čas uložené verze, ze které tohle okno vychází; bez něj jde o nový nebo nahrazený trezor.
+async function prevezmiZJinehoOkna(trezor) {
+  const z = await U.nactiTrezor();
+  if (syncZapnuto() && !S.sync.spinavy && (await U.syncStav()).spinavy) S.sync = Object.assign({}, S.sync, { spinavy: true });
+  if (!z || !trezor.zaklad || z.cas === trezor.zaklad) return;
+  try {
+    await trezor.slouc(z.bytes);
+  } catch (e) {
+    if (e.message !== 'SPATNE_HESLO' && e.message !== 'JINY_TREZOR') throw e;
+    trezor.jineOkno = true;
+    throw new Error('JINE_OKNO');
+  }
+  trezor.zaklad = z.cas;
+  S.zmeny = (S.zmeny || 0) + 1;
+  trezor.nactiKategorie();
+  if (S.trezor === trezor && !document.querySelector('dialog[open]')) vykresli();
+}
+// totéž před synchronizací, ve frontě s ukládáním
+function dozenOkna(trezor) {
+  const pr = S.ukladani.catch(() => {}).then(() => prevezmiZJinehoOkna(trezor));
+  S.ukladani = pr.catch(() => {});
+  return pr;
+}
+
+// uloží trezor, jen když mezitím nezapsalo jiné okno; jinak sloučí a zkusí to znovu
+async function zapisTrezor(trezor) {
+  for (;;) {
+    try { await prevezmiZJinehoOkna(trezor); } catch (e) {
+      if (e.message !== 'JINE_OKNO') throw e;
+      await U.zamek(async () => U.ulozTrezor(await trezor.uloz(), true));
+      throw new Error(textJineOkno() + ' ' + L('Tvoje změna je v Historii verzí.'));
+    }
+    const bytes = await trezor.uloz();
+    const hotovo = await U.zamek(async () => {
+      const z = await U.nactiTrezor();
+      if (z && trezor.zaklad && z.cas !== trezor.zaklad) return false;
+      // značka „čeká na odeslání“ musí být zapsaná dřív než změna: kdyby se aplikace teď zavřela, odešle se příště
+      if (syncZapnuto() && S.sync.spinavy) await ulozSync({ spinavy: true });
+      S.ulozeno = trezor.zaklad = (await U.ulozTrezor(bytes)).cas;
+      return true;
+    });
+    if (hotovo) return bytes;
+  }
+}
+
 function uloz(zeSync) {
-  if (!zeSync) S.zmeny = (S.zmeny || 0) + 1;
+  if (!zeSync) {
+    S.zmeny = (S.zmeny || 0) + 1;
+    if (syncZapnuto()) {
+      S.sync = Object.assign({}, S.sync, { spinavy: true });
+      if (S.syncStav && S.syncStav.st === 'ok') stavSync('ceka', L('Změny čekají na odeslání'));
+    }
+  }
   S.ukladani = S.ukladani.catch(() => {}).then(async () => {
     nastavStav('uklada');
-    const bytes = await S.trezor.uloz();
-    const z = await U.ulozTrezor(bytes);
-    S.ulozeno = z.cas;
+    const bytes = await zapisTrezor(S.trezor);
     let soubor = false;
     try { soubor = await U.zapisDoSouboru(bytes); } catch (e) { console.warn(e); }
     nastavStav(soubor ? 'soubor' : 'ok');
-    if (!zeSync && syncZapnuto()) {
-      if (!S.sync.spinavy) await ulozSync({ spinavy: true });
-      naplanujSync();
-    }
+    if (!zeSync) naplanujSync();
   }).catch((e) => {
     console.error(e);
     nastavStav('chyba');
@@ -203,7 +253,16 @@ const syncZapnuto = () => !!(S.sync && S.sync.zapnuto);
 async function ulozSync(zmena) {
   S.sync = zmena === null ? {} : Object.assign({}, S.sync, zmena);
   obnovStit();
-  await U.ulozSyncStav(S.sync);
+  await U.ulozSyncStav(S.sync, !!zmena && !('spinavy' in zmena));
+}
+
+// Po odeslání na Disk: hotovo je, jen když mezitím nepřibyla změna tady ani v jiném okně.
+function potvrdOdeslani(trezor, verze, zmenyPred) {
+  return U.zamek(async () => {
+    const z = await U.nactiTrezor();
+    const jineOkno = !!(z && trezor.zaklad && z.cas !== trezor.zaklad);
+    await ulozSync({ verze, spinavy: jineOkno || (S.zmeny || 0) !== zmenyPred, cas: Date.now() });
+  });
 }
 
 function backend() {
@@ -214,6 +273,14 @@ function backend() {
 function naplanujSync(ms) {
   clearTimeout(syncTimer);
   if (syncZapnuto()) syncTimer = setTimeout(() => synchronizuj().catch(() => {}), ms == null ? 1500 : ms);
+}
+
+// před smazáním trezoru nebo odpojením Disku: nechat doběhnout ukládání i synchronizaci, ať po sobě nic nezapíšou
+async function uklidniSync() {
+  clearTimeout(syncTimer);
+  await S.ukladani;
+  if (syncBezi) await Promise.race([syncBezi.catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
+  clearTimeout(syncTimer);
 }
 
 const SYNC_IKONA = { nic: 'sync', ok: 'syncOk', bezi: 'sync', offline: 'syncOff', chyba: 'syncErr', prihlasit: 'google' };
@@ -264,7 +331,7 @@ function popisSync() {
   const t = [];
   if (S.syncStav) t.push(S.syncStav.text);
   if (S.sync.cas) t.push(L('poslední synchronizace ') + datum(S.sync.cas, true));
-  if (S.sync.spinavy) t.push(L('změny čekají na odeslání'));
+  if (S.sync.spinavy && !(S.syncStav && S.syncStav.st === 'ceka')) t.push(L('změny čekají na odeslání'));
   return t.join(' · ');
 }
 
@@ -317,6 +384,7 @@ function synchronizuj(o) {
   syncTrezor = S.trezor;
   // syncBezi se uvolní vždy, i když synchronizace skončí hned na začátku (třeba bez přihlášení) –
   // jinak by každá další synchronizace jen vrátila tuhle starou a nic by se nestalo
+  let dalsiKolo = false;
   const tento = (async () => { await null; })().then(async () => {
     const b = backend();
     if (!b || !S.trezor) return;
@@ -332,8 +400,9 @@ function synchronizuj(o) {
     let trezor = S.trezor;
     stavSync('bezi', L('Synchronizuji s Google Diskem…'));
     try {
-      await S.ukladani;
-      for (let pokus = 0; pokus < 4; pokus++) {
+      await dozenOkna(trezor);
+      let pokus = 0;
+      for (; pokus < 4; pokus++) {
         const vzdal = await b.stav();
         const zmenyPred = S.zmeny || 0;
         let nahrat = false, ocekavana = null;
@@ -365,9 +434,7 @@ function synchronizuj(o) {
         if (nahrat) {
           try {
             const r = await b.nahraj(await trezor.uloz(), ocekavana);
-            const zmeneno = (S.zmeny || 0) !== zmenyPred;
-            await ulozSync({ verze: r.verze, spinavy: zmeneno, cas: Date.now() });
-            if (zmeneno) naplanujSync(500);
+            await potvrdOdeslani(trezor, r.verze, zmenyPred);
           } catch (e) {
             if (e.message === 'KONFLIKT') continue;
             throw e;
@@ -375,11 +442,26 @@ function synchronizuj(o) {
         }
         break;
       }
+      if (pokus === 4) { // soubor se pod rukama pořád měnil, nic se neodeslalo
+        if (S.trezor !== trezor) return;
+        const txt = L('Soubor na Disku se právě mění, zkusím to znovu');
+        Disk.zaznam('sync: 4× konflikt');
+        stavSync('ceka', txt);
+        if (o.rucne) toast(txt);
+        naplanujSync(30000);
+        return;
+      }
       if (S.nastaveni.zalohyDisk !== false && Date.now() - (S.sync.zalohaDisk || 0) > 7 * 24 * 3600 * 1000) {
         try { await Disk.zalohuj(await trezor.uloz(), 8); await ulozSync({ zalohaDisk: Date.now() }); } catch (e) { console.warn(L('záloha na Disk'), e); }
       }
       await U.oznacZalohu();
       if (S.trezor !== trezor) return;
+      if (S.sync.spinavy) {
+        // změna přibyla během synchronizace (její vlastní pokus se jen připojil k té běžící) → hned další kolo
+        stavSync('ceka', L('Změny čekají na odeslání'));
+        dalsiKolo = true;
+        return;
+      }
       stavSync('ok', L('Synchronizováno ') + cas());
       Disk.zaznam('sync OK');
       if (o.rucne) toast(L('Synchronizováno s Google Diskem'));
@@ -394,12 +476,16 @@ function synchronizuj(o) {
       }
       const txt = {
         NEDOSTUPNE: L('Bez připojení – změny počkají'),
-        ZRUSENO: L('Synchronizace přerušena')
+        ZRUSENO: L('Synchronizace přerušena'),
+        JINE_OKNO: textJineOkno()
       }[e.message] || (L('Chyba synchronizace: ') + e.message);
       stavSync(e.message === 'NEDOSTUPNE' ? 'offline' : 'chyba', txt);
       if (o.rucne) toast(txt, 'chyba');
     }
-  }).finally(() => { if (syncBezi === tento) syncBezi = null; });
+  }).finally(() => {
+    if (syncBezi === tento) syncBezi = null;
+    if (dalsiKolo) naplanujSync(500);
+  });
   syncBezi = tento;
   return tento;
 }
@@ -456,7 +542,7 @@ function pripojDisk() {
 
 async function odpojDisk() {
   if (!(await potvrd(L('Odpojit Google Disk?'), L('Trezor zůstane v tomto zařízení i na Disku, jen se přestanou synchronizovat.'), L('Odpojit')))) return;
-  await S.ukladani;
+  await uklidniSync();
   await Disk.odhlas();
   await ulozSync(null);
   S.syncStav = null;

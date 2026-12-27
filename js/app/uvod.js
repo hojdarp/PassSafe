@@ -159,7 +159,7 @@ async function otevrenoHeslem(z, heslo) {
   const logo = document.querySelector('.uvod .logo');
   if (logo && !bezPohybu()) { logo.classList.add('odemceno'); logo.replaceChildren(ik('lock_open', 38)); await pauza(280); }
   S.trezor = t; S.vstup = true;
-  S.ulozeno = z.cas;
+  S.ulozeno = t.zaklad = z.cas;
   spustTrezor();
   ulozRelaci(heslo);
 }

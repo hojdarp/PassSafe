@@ -127,6 +127,8 @@ function zmenaHesla() {
       if (b.value !== c.value) { chyba.textContent = L('Nová hesla se neshodují.'); return; }
       if (!(await potvrdSlabeHlavni(b.value))) return;
       if (syncZapnuto()) await synchronizuj().catch(() => {});
+      await uloz(true); // převezme i změny z jiného okna, dokud platí staré heslo
+      if (S.trezor.jineOkno) { chyba.textContent = textJineOkno(); return; }
       await S.trezor.zmenHeslo(b.value);
       await uloz();
       ulozRelaci(b.value);
@@ -626,6 +628,6 @@ async function smazTrezor() {
     setTimeout(() => inp.focus(), 50);
   });
   if (!ok) return;
-  await S.ukladani;
+  await uklidniSync();
   await U.smazVse(); S.trezor = null; S.sync = {}; S.syncStav = null; obrazovkaUvod(); toast(L('Trezor smazán z tohoto zařízení'));
 }

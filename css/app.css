@@ -302,7 +302,7 @@ pre.pole-hodnota { white-space: pre-wrap; margin: 0; font: inherit; }
 }
 .sync-btn[data-sync="ok"] .ik { color: var(--ok); }
 .sync-btn[data-sync="bezi"] .ik { color: var(--accent); animation: blik 1s ease-in-out infinite; }
-.sync-btn[data-sync="offline"] .ik, .sync-btn[data-sync="prihlasit"] .ik { color: var(--warn); }
+.sync-btn[data-sync="ceka"] .ik, .sync-btn[data-sync="offline"] .ik, .sync-btn[data-sync="prihlasit"] .ik { color: var(--warn); }
 .sync-btn[data-sync="chyba"] .ik { color: var(--danger); }
 .sync-btn.ikonove { border-color: transparent; background: transparent; min-width: 40px; min-height: 40px; justify-content: center; padding: 4px; }
 .sync-btn.ikonove .sync-txt { display: none; }

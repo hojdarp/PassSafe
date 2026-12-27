@@ -322,8 +322,7 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   // vypršelé přihlášení
   await fetch(URL0 + 'test/expire');
   await p.click('.polozka-hlavni:has-text("Alza")'); await p.click('.hvezda');
-  await p.waitForTimeout(2500);
-  s = await cekejSync(p);
+  s = await cekejSync(p); // hned po změně stav není „ok“, takže se počká na výsledek odeslání
   ok(s.st === 'prihlasit', 'po vypršení tokenu stav „připojit“: ' + s.text);
   await p.screenshot({ path: SH + 'pc-prihlasit.png' });
   const [pop2] = await Promise.all([p.waitForEvent('popup'), p.click('.bocni-pata .sync-btn')]);

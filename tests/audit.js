@@ -72,7 +72,7 @@ const ok = (c, t) => { console.log((c ? 'OK   ' : 'FAIL ') + t); if (!c) process
     }, [HESLO, NOVE]);
     ok(zustalo.stare === 0 && zustalo.nove === zustalo.n, 'žádná kopie nejde otevřít starým heslem: ' + JSON.stringify(zustalo));
     const zal = (await (await fetch(URL0 + 'test/stav')).json()).disky; ok(Object.values(zal).flat().filter((f) => f.name.startsWith('PassSAFE-zaloha')).length === 1, 'na Disku je jedna nová záloha');
-    ok(await p.evaluate(async () => { await S.ukladani; clearTimeout(syncTimer); await U.smazVse(); const db = await new Promise((r) => { const q = indexedDB.open('passsafe'); q.onsuccess = () => r(q.result); }); return new Promise((r) => { const q = db.transaction('kv').objectStore('kv').getAllKeys(); q.onsuccess = () => r(q.result.filter((k) => !['nastaveni', 'pozadiVlastni'].includes(k)).length); }); }) === 0, 'smazání trezoru uklidí i záznamy a klíče');
+    ok(await p.evaluate(async () => { await uklidniSync(); await U.smazVse(); const db = await new Promise((r) => { const q = indexedDB.open('passsafe'); q.onsuccess = () => r(q.result); }); return new Promise((r) => { const q = db.transaction('kv').objectStore('kv').getAllKeys(); q.onsuccess = () => r(q.result.filter((k) => !['nastaveni', 'pozadiVlastni'].includes(k)).length); }); }) === 0, 'smazání trezoru uklidí i záznamy a klíče');
   };
 
   const bezDisku = async () => {
