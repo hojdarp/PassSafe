@@ -23,9 +23,9 @@ const stav = () => fetch(URL0 + 'test/stav').then((r) => r.json());
   await p.click('button:has-text("Vytvořit trezor")');
   await p.waitForSelector('.rozlozeni');
   ok(await p.locator('.banner:has-text("jen v tomto zařízení")').count() === 1, 'banner Připojit Google Disk');
-  ok(await p.locator('.nav-pol.male').count() === 9, 'nový trezor: Vše, Oblíbené, 6 výchozích kategorií + koš');
+  ok(await p.locator('.nav-pol.male').count() === 8, 'nový trezor: Vše, Oblíbené, 5 výchozích kategorií + koš (Poznámky jsou pod Přehledem)');
   await p.evaluate(() => { S.trezor.ulozKategorie(Kat.vychozi()); vykresli(); });
-  ok(await p.locator('.nav-pol.male').count() === 12, 'sidebar: Vše, Oblíbené, 9 kategorií + koš');
+  ok(await p.locator('.nav-pol.male').count() === 11, 'sidebar: Vše, Oblíbené, 8 kategorií + koš (Poznámky jsou pod Přehledem)');
 
   // připojit Disk: nejdřív se zeptá na ID klienta
   await p.click('.banner button:has-text("Připojit Google Disk")');

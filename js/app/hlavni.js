@@ -101,9 +101,16 @@ function vykresli() {
   if (!S.trezor) return;
   navZapis();
   const polozky = S.trezor.polozky(false);
+  const navKategorie = (k, male) => h('button', {
+    class: 'nav-pol' + (male ? ' male' : '') + (S.sekce === 'trezor' && S.filtr.typ === k.id && !S.filtr.fav ? ' aktivni' : ''),
+    onclick: () => { S.sekce = 'trezor'; S.filtr.typ = k.id; S.filtr.fav = false; S.filtr.problem = null; S.vybrana = null; vykresli(); }
+  }, male ? ik(k.ikona, 18) : ik(k.ikona), L(k.nazev), h('span', { class: 'pocet' }, polozky.filter((p) => p.type === k.id).length || ''));
   const bocni = h('nav', { class: 'bocni', 'aria-label': L('Hlavní navigace') },
     h('div', { class: 'bocni-logo' }, h('button', { class: 'logo-tl', title: L('Přehled'), onclick: () => jdi('prehled') }, stitSync(26), h('span', { class: 'logo-text' }, h('span', null, 'PassSAFE'), h('small', { class: 'logo-verze' }, 'v' + VERZE))), prepinacTematu('vlevo')),
-    NAV.filter((n) => n.id !== 'trezor').map((n) => h('button', { class: 'nav-pol' + (S.sekce === n.id ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik), n.txt)),
+    NAV.filter((n) => n.id !== 'trezor').map((n) => [
+      h('button', { class: 'nav-pol' + (S.sekce === n.id ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik), n.txt),
+      n.id === 'prehled' ? Kat.seznam().filter((k) => k.id === 'note').map((k) => navKategorie(k, false)) : null // Poznámky hned pod Přehledem
+    ]),
     h('div', { class: 'bocni-nadpis' }, L('Kategorie')),
     h('button', {
       class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.typ === 'vse' && !S.filtr.fav ? ' aktivni' : ''),
@@ -113,13 +120,7 @@ function vykresli() {
       class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.fav ? ' aktivni' : ''),
       onclick: () => { S.sekce = 'trezor'; S.filtr.typ = 'vse'; S.filtr.fav = true; S.filtr.problem = null; S.vybrana = null; vykresli(); }
     }, ik('star', 18), L('Oblíbené'), h('span', { class: 'pocet' }, polozky.filter((p) => p.fav).length || '')),
-    Kat.seznam().map((k) => {
-      const pocet = polozky.filter((p) => p.type === k.id).length;
-      return h('button', {
-        class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.typ === k.id && !S.filtr.fav ? ' aktivni' : ''),
-        onclick: () => { S.sekce = 'trezor'; S.filtr.typ = k.id; S.filtr.fav = false; S.filtr.problem = null; S.vybrana = null; vykresli(); }
-      }, ik(k.ikona, 18), L(k.nazev), h('span', { class: 'pocet' }, pocet || ''));
-    }),
+    Kat.seznam().filter((k) => k.id !== 'note').map((k) => navKategorie(k, true)),
     h('button', { class: 'nav-pol male' + (S.sekce === 'kos' ? ' aktivni' : ''), onclick: () => jdi('kos') }, ik('trash', 18), L('Koš')),
     h('div', { class: 'bocni-pata' },
       syncTlacitko(),
@@ -309,23 +310,23 @@ function sekcePrehled(polozky) {
 
     h('section', { class: 'karta prehled-bezpecnost' },
       h('h2', null, L('Bezpečnost hesel')),
-      h('div', { class: 'skore-radek' },
+      h('div', { class: 'bezp-skore' }, h('div', { class: 'skore-radek' },
         h('div', { class: 'skore ' + barva, style: '--p:' + a.skore }, h('b', null, String(a.skore)), h('span', null, L('ze 100'))),
         h('p', { class: 'drobne' }, a.sHeslem ? L('{0} z {1} hesel je v pořádku. Klepnutím na číslo zobrazíš položky.', a.vPoradku, a.sHeslem) : L('Zatím tu nejsou žádná hesla.'))),
       h('div', { class: 'unik-radek' },
         S.uniky && S.uniky.bezi ? h('span', { class: 'drobne' }, L('Kontroluji úniky…'))
           : h('button', { class: 'btn male', onclick: zkontrolujUniky }, ik('shield', 16), S.uniky ? L('Zkontrolovat úniky znovu') : L('Zkontrolovat úniky hesel')),
-        h('span', { class: 'drobne' }, S.uniky && S.uniky.cas ? L('Zkontrolováno ') + datum(S.uniky.cas, true) + '.' : L('Porovná hesla s databází uniklých hesel. Odchází jen prvních 5 znaků otisku hesla, heslo nikdy.'))),
-      h('div', { class: 'prehled-dlazdice-mrizka' + (S.uniky && S.uniky.cas ? ' ctyri' : '') },
+        h('span', { class: 'drobne' }, S.uniky && S.uniky.cas ? L('Zkontrolováno ') + datum(S.uniky.cas, true) + '.' : L('Porovná hesla s databází uniklých hesel. Odchází jen prvních 5 znaků otisku hesla, heslo nikdy.')))),
+      h('div', { class: 'bezp-stav' }, h('div', { class: 'prehled-dlazdice-mrizka' + (S.uniky && S.uniky.cas ? ' ctyri' : '') },
         S.uniky && S.uniky.cas ? dlazdice('unik', a.unik.size, L('v únicích'), 'alert') : null,
         dlazdice('slabe', a.slabe.size, L('slabých'), 'alert'),
         dlazdice('opak', a.opak.size, L('opakovaných'), 'copy'),
-        dlazdice('stare', a.stare.size, L('starších než rok'), 'history'))),
+        dlazdice('stare', a.stare.size, L('starších než rok'), 'history')),
+      h('div', { class: 'bezp-upozorneni' }, h('h3', null, L('Upozornění')),
+        upozorneni.length ? h('ul', { class: 'prehled-upozorneni' }, upozorneni) : h('p', { class: 'drobne' }, L('Vše v pořádku, nic nevyžaduje pozornost.'))))),
 
-    h('section', { class: 'karta' }, h('h2', null, L('Upozornění')),
-      upozorneni.length ? h('ul', { class: 'prehled-upozorneni' }, upozorneni) : h('p', { class: 'drobne' }, L('Vše v pořádku, nic nevyžaduje pozornost.'))),
-
-    h('section', { class: 'karta' }, h('h2', null, L('Kategorie')),
+    // jen mobil: na PC jsou kategorie v levém panelu
+    h('section', { class: 'karta prehled-kat-karta' }, h('h2', null, L('Kategorie')),
       h('div', { class: 'prehled-kategorie' }, Kat.seznam().map((k) => {
         const n = polozky.filter((p) => p.type === k.id).length;
         return h('button', { class: 'prehled-kat', onclick: () => { S.sekce = 'trezor'; S.filtr.typ = k.id; S.filtr.fav = false; S.filtr.problem = null; S.vybrana = null; vykresli(); } },

@@ -2,6 +2,12 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.18 (28. 12. 2026)
+- Přehled: upozornění jsou přímo v kartě Bezpečnost hesel, pole s počty jsou menší.
+- Mobil: když poslední kategorie na Přehledu zbude na řádku sama, je uprostřed.
+- PC: kategorie už nejsou na Přehledu podruhé, stačí levý panel.
+- PC: Poznámky jsou v levém panelu hned pod Přehledem.
+
 ## 2.7.17 (27. 12. 2026)
 Spolehlivější odesílání změn na Google Disk.
 - Změna udělaná během běžící synchronizace nebo týdenní zálohy se odešle hned po ní, nečeká na další pokus.
