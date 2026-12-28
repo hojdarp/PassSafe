@@ -416,6 +416,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .prehled-upozorneni li { display: flex; align-items: center; gap: 8px; }
 .prehled-upozorneni .ik { color: var(--warn); flex: none; }
 .prehled-kategorie { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+@media (min-width: 900px) { .prehled-kat-karta { display: none; } }
 /* poslední kategorie, která zbude na řádku sama, je uprostřed (hranice = kolik sloupců po 150px + mezery se vejde) */
 .karta:has(> .prehled-kategorie) { container-type: inline-size; }
 @container (min-width: 308px) and (max-width: 465.98px) { .prehled-kat:last-child:nth-child(2n+1) { grid-column: 1 / -1; justify-self: center; width: calc((100% - 8px) / 2); } }
@@ -525,11 +526,25 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .prehled-bezpecnost .prehled-dlazdice { align-items: center; text-align: center; }
 .bocni-pata { align-items: center; text-align: center; }
 .bocni-pata .sync-btn { justify-content: center; text-align: center; }
+/* karta Bezpečnost hesel: skóre a kontrola úniků | počty a upozornění (na mobilu pod sebou) */
+.prehled-bezpecnost { display: grid; gap: 14px; }
+.prehled-bezpecnost h2, .prehled-bezpecnost .unik-radek { margin: 0; }
+.bezp-stav { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.prehled-bezpecnost .prehled-dlazdice { flex-flow: row wrap; justify-content: center; align-content: center; gap: 2px 6px; padding: 8px 6px; }
+.prehled-bezpecnost .prehled-dlazdice .ik { width: 18px; height: 18px; }
+.prehled-bezpecnost .prehled-dlazdice b { font-size: var(--f6); }
+.prehled-bezpecnost .prehled-dlazdice span:last-child { flex: 0 0 100%; font-size: var(--f2); }
+.bezp-upozorneni { text-align: left; border-top: 1px solid var(--line); padding-top: 12px; }
+.bezp-upozorneni h3 { margin: 0 0 8px; font-size: var(--f4); }
+.bezp-upozorneni p { margin: 0; }
+@media (min-width: 900px) {
+  .prehled-bezpecnost { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; align-items: center; }
+  .prehled-bezpecnost h2 { grid-column: 1 / -1; }
+}
 .prehled-bezpecnost h2 { justify-content: center; text-align: center; }
 .unik-radek { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 0 14px; }
 .unik-radek .drobne { max-width: 52ch; margin: 0; }
-.prehled-dlazdice-mrizka.ctyri { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (max-width: 899px) { .prehled-dlazdice-mrizka.ctyri { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.prehled-dlazdice-mrizka.ctyri { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .historie-hesel { margin-top: 12px; }
 .historie-hesel summary { display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text-2); }
 .historie-radek { display: flex; align-items: flex-end; gap: 8px; }
