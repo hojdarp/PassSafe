@@ -101,9 +101,16 @@ function vykresli() {
   if (!S.trezor) return;
   navZapis();
   const polozky = S.trezor.polozky(false);
+  const navKategorie = (k, male) => h('button', {
+    class: 'nav-pol' + (male ? ' male' : '') + (S.sekce === 'trezor' && S.filtr.typ === k.id && !S.filtr.fav ? ' aktivni' : ''),
+    onclick: () => { S.sekce = 'trezor'; S.filtr.typ = k.id; S.filtr.fav = false; S.filtr.problem = null; S.vybrana = null; vykresli(); }
+  }, male ? ik(k.ikona, 18) : ik(k.ikona), L(k.nazev), h('span', { class: 'pocet' }, polozky.filter((p) => p.type === k.id).length || ''));
   const bocni = h('nav', { class: 'bocni', 'aria-label': L('Hlavní navigace') },
     h('div', { class: 'bocni-logo' }, h('button', { class: 'logo-tl', title: L('Přehled'), onclick: () => jdi('prehled') }, stitSync(26), h('span', { class: 'logo-text' }, h('span', null, 'PassSAFE'), h('small', { class: 'logo-verze' }, 'v' + VERZE))), prepinacTematu('vlevo')),
-    NAV.filter((n) => n.id !== 'trezor').map((n) => h('button', { class: 'nav-pol' + (S.sekce === n.id ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik), n.txt)),
+    NAV.filter((n) => n.id !== 'trezor').map((n) => [
+      h('button', { class: 'nav-pol' + (S.sekce === n.id ? ' aktivni' : ''), onclick: () => jdi(n.id) }, ik(n.ik), n.txt),
+      n.id === 'prehled' ? Kat.seznam().filter((k) => k.id === 'note').map((k) => navKategorie(k, false)) : null // Poznámky hned pod Přehledem
+    ]),
     h('div', { class: 'bocni-nadpis' }, L('Kategorie')),
     h('button', {
       class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.typ === 'vse' && !S.filtr.fav ? ' aktivni' : ''),
@@ -113,13 +120,7 @@ function vykresli() {
       class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.fav ? ' aktivni' : ''),
       onclick: () => { S.sekce = 'trezor'; S.filtr.typ = 'vse'; S.filtr.fav = true; S.filtr.problem = null; S.vybrana = null; vykresli(); }
     }, ik('star', 18), L('Oblíbené'), h('span', { class: 'pocet' }, polozky.filter((p) => p.fav).length || '')),
-    Kat.seznam().map((k) => {
-      const pocet = polozky.filter((p) => p.type === k.id).length;
-      return h('button', {
-        class: 'nav-pol male' + (S.sekce === 'trezor' && S.filtr.typ === k.id && !S.filtr.fav ? ' aktivni' : ''),
-        onclick: () => { S.sekce = 'trezor'; S.filtr.typ = k.id; S.filtr.fav = false; S.filtr.problem = null; S.vybrana = null; vykresli(); }
-      }, ik(k.ikona, 18), L(k.nazev), h('span', { class: 'pocet' }, pocet || ''));
-    }),
+    Kat.seznam().filter((k) => k.id !== 'note').map((k) => navKategorie(k, true)),
     h('button', { class: 'nav-pol male' + (S.sekce === 'kos' ? ' aktivni' : ''), onclick: () => jdi('kos') }, ik('trash', 18), L('Koš')),
     h('div', { class: 'bocni-pata' },
       syncTlacitko(),

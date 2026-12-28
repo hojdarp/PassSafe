@@ -416,6 +416,12 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .prehled-upozorneni li { display: flex; align-items: center; gap: 8px; }
 .prehled-upozorneni .ik { color: var(--warn); flex: none; }
 .prehled-kategorie { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+/* poslední kategorie, která zbude na řádku sama, je uprostřed (hranice = kolik sloupců po 150px + mezery se vejde) */
+.karta:has(> .prehled-kategorie) { container-type: inline-size; }
+@container (min-width: 308px) and (max-width: 465.98px) { .prehled-kat:last-child:nth-child(2n+1) { grid-column: 1 / -1; justify-self: center; width: calc((100% - 8px) / 2); } }
+@container (min-width: 466px) and (max-width: 623.98px) { .prehled-kat:last-child:nth-child(3n+1) { grid-column: 1 / -1; justify-self: center; width: calc((100% - 16px) / 3); } }
+@container (min-width: 624px) and (max-width: 781.98px) { .prehled-kat:last-child:nth-child(4n+1) { grid-column: 1 / -1; justify-self: center; width: calc((100% - 24px) / 4); } }
+@container (min-width: 782px) and (max-width: 939.98px) { .prehled-kat:last-child:nth-child(5n+1) { grid-column: 1 / -1; justify-self: center; width: calc((100% - 32px) / 5); } }
 .prehled-kat { display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: var(--r2); border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; cursor: pointer; text-align: left; }
 .prehled-kat span { flex: 1; } .prehled-kat b { color: var(--text-2); }
 .prehled-kat:hover { border-color: var(--accent); }

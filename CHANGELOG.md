@@ -2,6 +2,10 @@
 
 Každá verze má svůj záznam. Mobilní aplikace (APK) nese stejné číslo verze jako web.
 
+## 2.7.18 (28. 12. 2026)
+- Přehled: když poslední kategorie zbude na řádku sama, je uprostřed.
+- PC: Poznámky jsou v levém panelu hned pod Přehledem.
+
 ## 2.7.17 (27. 12. 2026)
 Spolehlivější odesílání změn na Google Disk.
 - Změna udělaná během běžící synchronizace nebo týdenní zálohy se odešle hned po ní, nečeká na další pokus.
